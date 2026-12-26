@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d26">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BJ Trainer">
+<title>Black Jack – Spiel mit Trainer</title>
+<link rel="stylesheet" href="css/spiel.css">
+</head>
+<body>
+<div class="container">
+  <header class="topbar">
+    <a class="small-btn" href="./" aria-label="Zum Startmenü">&#8592; Menü</a>
+    <div class="money">
+      <span class="stat-badge" id="bankBadge">Guthaben: 0 €</span>
+      <span class="stat-badge" id="netBadge">Sitzung: 0 €</span>
+    </div>
+  </header>
+
+  <nav class="toolbar">
+    <button class="small-btn" data-open="rules">Regeln</button>
+    <button class="small-btn" data-open="settings">Einstellungen</button>
+    <button class="small-btn" data-open="stats">Statistik</button>
+    <button class="small-btn" data-open="cheat">Spickzettel</button>
+  </nav>
+  <div class="rules-line" id="rulesLine"></div>
+
+  <main class="table-area">
+    <section class="dealer-zone">
+      <div class="hand-label">Dealer <span class="hand-value" id="dealerVal"></span></div>
+      <div class="cards-row" id="dealerCards"></div>
+    </section>
+
+    <section class="boxes" id="boxes"></section>
+
+    <div class="feedback-box" id="feedback" aria-live="polite"></div>
+
+    <div class="controls" id="controls"></div>
+  </main>
+</div>
+
+<div class="modal-backdrop" id="modal" role="dialog" aria-modal="true">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalTitle"></h2>
+      <button class="small-btn" id="modalClose">&#10005; Schließen</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="confirm" role="alertdialog" aria-modal="true">
+  <div class="modal confirm-modal">
+    <h2>Abweichung von der Basisstrategie</h2>
+    <div id="confirmBody"></div>
+    <div class="confirm-actions">
+      <button class="action-btn btn-ghost" id="confirmCancel">Nochmal überlegen</button>
+      <button class="action-btn btn-warn" id="confirmOk">Trotzdem</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/strategie.js"></script>
+<script src="js/spiel.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function() {});
+}
+</script>
+</body>
+</html>

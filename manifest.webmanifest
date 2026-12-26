@@ -1,7 +1,7 @@
 {
-  "name": "Black Jack Trainer",
+  "name": "Black Jack – Spielen & Trainieren",
   "short_name": "BJ Trainer",
-  "description": "Basisstrategie üben, Fehler wiederholen, Bayern-Regeln",
+  "description": "Black Jack spielen und die Basisstrategie trainieren",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

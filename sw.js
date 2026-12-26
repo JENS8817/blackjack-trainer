@@ -1,6 +1,6 @@
 // Bei jeder neuen Version VERSION erhöhen, damit Geräte das Update laden
-const VERSION = 'bj-trainer-v7';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
+const VERSION = 'bj-app-v8';
+const FILES = ['./', 'index.html', 'trainer.html', 'spiel.html', 'css/spiel.css', 'js/strategie.js', 'js/spiel.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function(e) {
   e.waitUntil(caches.open(VERSION).then(function(c) { return c.addAll(FILES); }).then(function() { return self.skipWaiting(); }));
