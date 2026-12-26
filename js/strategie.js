@@ -20,7 +20,7 @@
     holeCard: 'enhc',  // 'peek' (US), 'enhc' (EU, alles verloren), 'obo' (EU, nur Grundeinsatz)
     double: 'any',     // 'any', '9-11', '10-11'
     das: true,         // Verdoppeln nach Teilen
-    maxHands: 4,       // 2, 3 oder 4 Hände durch Teilen
+    maxHands: 4,       // 2, 3, 4 oder 99 (= unbegrenzt) Hände durch Teilen
     rsa: false,        // Asse erneut teilen
     hitSplitAces: false,
     surrender: false,  // spätes Aufgeben
@@ -129,7 +129,8 @@
       return best;
     }
     function split(v) {
-      let resplits = rules.maxHands - 2;
+      // "unbegrenzt" (99): ab etwa 12 Händen ändert sich der Wert nicht mehr
+      let resplits = Math.min(rules.maxHands, 12) - 2;
       if (v === 11 && !rules.rsa) resplits = 0;
       let E = 0;
       for (let d = 0; d <= resplits; d++) {

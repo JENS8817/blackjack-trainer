@@ -11,7 +11,7 @@
 
   // ---------- Regel-Presets ----------
   const PRESETS = {
-    'Bayern (Spielbanken Bayern)': { decks: 6, h17: false, holeCard: 'enhc', double: '9-11', das: true, maxHands: 4, rsa: false, hitSplitAces: false, surrender: false, bjPays: 1.5, insurance: true, minBet: 5, maxBet: 500 },
+    'Bayern (Spielbanken Bayern)': { decks: 6, h17: false, holeCard: 'enhc', double: '9-11', das: true, maxHands: 99, rsa: false, hitSplitAces: false, surrender: false, bjPays: 1.5, insurance: true, minBet: 5, maxBet: 500 },
     'Europa (Standard)': { decks: 6, h17: false, holeCard: 'enhc', double: 'any', das: true, maxHands: 4, rsa: false, hitSplitAces: false, surrender: false, bjPays: 1.5, insurance: true, minBet: 5, maxBet: 500 },
     'USA – Las Vegas Strip': { decks: 6, h17: true, holeCard: 'peek', double: 'any', das: true, maxHands: 4, rsa: false, hitSplitAces: false, surrender: true, bjPays: 1.5, insurance: true, minBet: 10, maxBet: 1000 },
     'USA – Atlantic City': { decks: 8, h17: false, holeCard: 'peek', double: 'any', das: true, maxHands: 4, rsa: false, hitSplitAces: false, surrender: true, bjPays: 1.5, insurance: true, minBet: 10, maxBet: 1000 },
@@ -24,13 +24,18 @@
     rulesName: DEFAULT_PRESET,
     rules: Object.assign({}, PRESETS[DEFAULT_PRESET]),
     customPresets: {},
-    settings: { feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false },
+    settings: { feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3 },
     session: null,
     sessions: [],
-    lastBets: [0, 0, 0]
+    lastBets: []
   };
   let strat = null;
   let R = null;              // laufende Runde
+  const MAX_BOXES = 5;
+  const UNLIMITED = 99;      // "unbegrenzt teilen"
+  function nBoxes() { return Math.min(MAX_BOXES, Math.max(1, store.settings.boxes || 3)); }
+  function zeros() { const a = []; for (let i = 0; i < nBoxes(); i++) a.push(0); return a; }
+  function fitBets(a) { const z = zeros(); for (let i = 0; i < z.length; i++) z[i] = (a && a[i]) || 0; return z; }
   let pendingBets = [0, 0, 0];
   let selectedChip = 5;
   let busy = false;          // während der Dealer zieht
@@ -42,7 +47,7 @@
       const d = JSON.parse(localStorage.getItem(STORE_KEY));
       if (d && d.rules) {
         store = Object.assign(store, d);
-        store.settings = Object.assign({ feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false }, d.settings || {});
+        store.settings = Object.assign({ feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3 }, d.settings || {});
       }
     } catch (e) { /* nichts gespeichert */ }
   }
@@ -114,7 +119,7 @@
     const dbl = { any: 'Verdoppeln immer', '9-11': 'Verdoppeln 9–11', '10-11': 'Verdoppeln 10–11' }[r.double];
     const pays = r.bjPays === 1.5 ? '3:2' : (r.bjPays === 1.2 ? '6:5' : '1:1');
     return r.decks + ' Decks · ' + (r.h17 ? 'H17' : 'S17') + ' · ' + hole + ' · ' + dbl + (r.das ? ' · DAS' : ' · kein DAS') +
-      ' · bis ' + r.maxHands + ' Hände' + (r.surrender ? ' · Aufgeben' : '') + ' · BJ ' + pays + ' · Einsatz ' + r.minBet + '–' + r.maxBet + ' €';
+      (r.maxHands >= UNLIMITED ? ' · Teilen unbegrenzt' : ' · Teilen bis ' + r.maxHands + ' Hände') + (r.surrender ? ' · Aufgeben' : '') + ' · BJ ' + pays + ' · Einsatz ' + r.minBet + '–' + r.maxBet + ' €';
   }
 
   function renderTop() {
@@ -147,7 +152,12 @@
     // Boxen
     let html = '';
     const betting = !R || R.phase === 'done';
-    for (let b = 0; b < 3; b++) {
+    const count = betting ? nBoxes() : R.boxes.length;
+    const boxesEl = $('boxes');
+    boxesEl.style.gridTemplateColumns = 'repeat(' + count + ', 1fr)';
+    boxesEl.classList.toggle('many', count >= 4);
+    boxesEl.classList.toggle('single', count === 1);
+    for (let b = 0; b < count; b++) {
       const bx = R && R.boxes[b] && R.boxes[b].hands.length ? R.boxes[b] : null;
       const showHands = bx && (!betting || R.showResults);
       const chip = betting ? pendingBets[b] : (bx ? bx.bet : 0);
@@ -226,10 +236,11 @@
   // ---------- Runde ----------
   function deal() {
     const rules = rulesFull();
+    pendingBets = fitBets(pendingBets);
     const bets = pendingBets.slice();
     const total = bets.reduce(function (a, b) { return a + b; }, 0);
     if (total === 0) return;
-    for (let b = 0; b < 3; b++) {
+    for (let b = 0; b < bets.length; b++) {
       if (bets[b] > 0 && bets[b] < rules.minBet) { setFeedback('err', 'Box ' + (b + 1) + ': Mindesteinsatz ist ' + euro(rules.minBet) + '.'); return; }
     }
     if (total > store.session.bankroll) { setFeedback('err', 'Nicht genug Guthaben.'); return; }
@@ -241,7 +252,7 @@
       boxes: bets.map(function (bet) { return { bet: bet, hands: [], insurance: 0, evenMoney: false }; }),
       strat: strat, active: null, insQueue: [], showResults: false, startBank: store.session.bankroll + total, notes: []
     };
-    const live = [0, 1, 2].filter(function (b) { return bets[b] > 0; });
+    const live = bets.map(function (x, i) { return i; }).filter(function (b) { return bets[b] > 0; });
     live.forEach(function (b) { R.boxes[b].hands.push(newHand([draw()], bets[b], false)); });
     R.dealer.push(draw());
     live.forEach(function (b) { R.boxes[b].hands[0].cards.push(draw()); });
@@ -328,7 +339,7 @@
   function nextHand() {
     // nächste nicht fertige Hand suchen
     let b = R.active[0], h = R.active[1] + 1;
-    for (; b < 3; b++, h = 0) {
+    for (; b < R.boxes.length; b++, h = 0) {
       const bx = R.boxes[b];
       for (; h < bx.hands.length; h++) {
         const hand = bx.hands[h];
@@ -582,7 +593,7 @@
     setFeedback(roundNet > 0 ? 'ok' : (roundNet < 0 ? 'err' : 'info'), prev + '<b>' + dTxt + ' · Runde: ' + euro(roundNet, true) + '</b>' + (lines.length ? '<small>' + lines.join(' · ') + '</small>' : ''));
     // Einsätze für die nächste Runde vorbelegen, wenn genug Guthaben da ist
     const need = store.lastBets.reduce(function (a, b) { return a + b; }, 0);
-    pendingBets = need <= s.bankroll ? store.lastBets.slice() : [0, 0, 0];
+    pendingBets = need <= s.bankroll ? fitBets(store.lastBets) : zeros();
     save();
     render();
     if (s.bankroll < rules.minBet) setFeedback('err', '<b>Dein Guthaben ist aufgebraucht.</b> Starte eine neue Sitzung, deine Statistik wird gespeichert.');
@@ -649,7 +660,7 @@
       f('Verdeckte Karte', opt('holeCard', [['peek', 'US: Dealer prüft sofort auf BJ'], ['enhc', 'EU: keine, bei BJ alles verloren'], ['obo', 'EU: keine, nur Grundeinsatz verloren']], r.holeCard)) +
       f('Verdoppeln erlaubt', opt('double', [['any', 'bei allen Händen'], ['9-11', 'nur bei 9, 10, 11'], ['10-11', 'nur bei 10, 11']], r.double)) +
       f('Verdoppeln nach Split', opt('das', yn, r.das)) +
-      f('Teilen bis', opt('maxHands', [[2, '2 Hände (einmal)'], [3, '3 Hände'], [4, '4 Hände']], r.maxHands)) +
+      f('Teilen bis', opt('maxHands', [[2, '2 Hände (einmal)'], [3, '3 Hände'], [4, '4 Hände'], [UNLIMITED, 'unbegrenzt']], r.maxHands)) +
       f('Asse erneut teilen', opt('rsa', yn, r.rsa)) +
       f('Geteilte Asse weiterziehen', opt('hitSplitAces', yn, r.hitSplitAces)) +
       f('Aufgeben (Surrender)', opt('surrender', yn, r.surrender)) +
@@ -751,10 +762,19 @@
       sw('confirmDeviation', 'Warnung bei Abweichung', 'Weichst du von der Basisstrategie ab, musst du den Zug bestätigen.') +
       '<h3>Spiel</h3>' +
       sw('fast', 'Schnelles Spiel', 'Dealer-Karten ohne Pause aufdecken.') +
+      '<div class="field"><label>Anzahl Boxen</label><select id="boxCount">' +
+      [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (n === nBoxes() ? ' selected' : '') + '>' + n + (n === 1 ? ' Box' : ' Boxen') + '</option>'; }).join('') +
+      '</select></div>' +
       '<div class="field"><label>Startkapital für neue Sitzungen</label><input type="number" min="10" step="10" id="startCap" value="' + s.startCapital + '"></div>' +
       '<p class="muted">Das Startkapital gilt ab der nächsten Sitzung (Statistik → Sitzung beenden).</p>');
     document.querySelectorAll('[data-set]').forEach(function (el) {
       el.addEventListener('change', function () { s[el.getAttribute('data-set')] = el.checked; save(); render(); });
+    });
+    $('boxCount').addEventListener('change', function (e) {
+      s.boxes = parseInt(e.target.value, 10);
+      if (!R || R.phase === 'done') { pendingBets = fitBets(pendingBets); if (R) R.showResults = false; }
+      save(); render();
+      if (R && R.phase !== 'done') setFeedback('info', 'Die neue Anzahl Boxen gilt ab der nächsten Runde.');
     });
     $('startCap').addEventListener('change', function (e) { const v = parseFloat(e.target.value); if (v >= 10) { s.startCapital = Math.round(v); save(); } });
   }
@@ -806,14 +826,14 @@
     openModal('Statistik', html);
     $('endSession').addEventListener('click', function () {
       if (R && R.phase !== 'done') { setFeedback('info', 'Beende zuerst die laufende Runde.'); closeModal(); return; }
-      archiveSession(); newSession(); R = null; pendingBets = [0, 0, 0]; save(); closeModal(); render();
+      archiveSession(); newSession(); R = null; pendingBets = zeros(); save(); closeModal(); render();
       setFeedback('info', 'Neue Sitzung mit ' + euro(store.session.bankroll) + ' gestartet.');
     });
     const ca = $('clearAll');
     if (ca) ca.addEventListener('click', function () {
       if (!ca.dataset.armed) { ca.dataset.armed = '1'; ca.textContent = 'Wirklich alles löschen? Nochmal tippen'; return; }
       if (R && R.phase !== 'done') { closeModal(); return; }
-      store.sessions = []; newSession(); R = null; pendingBets = [0, 0, 0]; save(); closeModal(); render();
+      store.sessions = []; newSession(); R = null; pendingBets = zeros(); save(); closeModal(); render();
     });
   }
 
@@ -828,6 +848,7 @@
     const el = e.target.closest('.box');
     if (!el || (R && R.phase !== 'done')) return;
     const b = +el.getAttribute('data-box');
+    pendingBets = fitBets(pendingBets);
     const rules = store.rules;
     const total = pendingBets.reduce(function (a, x) { return a + x; }, 0);
     if (R && R.showResults) { R.showResults = false; }
@@ -843,23 +864,24 @@
     if (t.dataset.chip) { selectedChip = +t.dataset.chip; render(); return; }
     if (t.dataset.move) { onMove(t.dataset.move); return; }
     switch (t.id) {
-      case 'btnClear': pendingBets = [0, 0, 0]; if (R) R.showResults = false; render(); break;
+      case 'btnClear': pendingBets = zeros(); if (R) R.showResults = false; render(); break;
       case 'btnRebet': {
         const need = store.lastBets.reduce(function (a, b) { return a + b; }, 0);
         if (need > store.session.bankroll) { setFeedback('err', 'Nicht genug Guthaben für den letzten Einsatz.'); break; }
-        pendingBets = store.lastBets.slice(); render(); break;
+        pendingBets = fitBets(store.lastBets); render(); break;
       }
       case 'btnDeal': if (R) R.showResults = false; deal(); break;
       case 'insYes': insuranceAnswer(true); break;
       case 'insNo': insuranceAnswer(false); break;
       case 'btnTip': setFeedback('info', tipText(decision())); break;
-      case 'btnNewSession': archiveSession(); newSession(); R = null; pendingBets = [0, 0, 0]; save(); render(); setFeedback('info', 'Neue Sitzung mit ' + euro(store.session.bankroll) + ' gestartet.'); break;
+      case 'btnNewSession': archiveSession(); newSession(); R = null; pendingBets = zeros(); save(); render(); setFeedback('info', 'Neue Sitzung mit ' + euro(store.session.bankroll) + ' gestartet.'); break;
     }
   });
 
   // ---------- Start ----------
   load();
   if (!store.session) newSession();
+  pendingBets = zeros();
   strat = BJ.compute(store.rules);
   render();
   setFeedback('', 'Wähle einen Chip und tippe auf eine Box, um zu setzen. Dann „Geben“.');
@@ -867,5 +889,5 @@
   // Für automatische Tests
   window.__bj = { get R() { return R; }, store: function () { return store; }, deal: deal, onMove: onMove, insuranceAnswer: insuranceAnswer, decision: decision,
     setBets: function (b) { pendingBets = b.slice(); render(); }, allowedMoves: allowedMoves, applyRules: applyRules, strat: function () { return strat; },
-    quiet: function (v) { quiet = v; }, render: function () { render(); showLearnTip(); }, newSession: function () { newSession(); R = null; pendingBets = [0, 0, 0]; render(); } };
+    quiet: function (v) { quiet = v; }, render: function () { render(); showLearnTip(); }, newSession: function () { newSession(); R = null; pendingBets = zeros(); render(); } };
 })();
