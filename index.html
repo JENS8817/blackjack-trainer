@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d26">
+<meta name="description" content="Black Jack Basisstrategie-Trainer mit Fehler-Wiederholung und Bayern-Regeln">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BJ Trainer">
+<title>Black Jack Trainer – Basisstrategie &amp; Auswertung</title>
+<style>
+  :root {
+    --bg: #0f3d26;
+    --bg-dark: #092617;
+    --panel: rgba(255, 255, 255, 0.09);
+    --panel-border: rgba(255, 255, 255, 0.18);
+    --text: #f4f7f5;
+    --muted: #c2d4c9;
+    --accent: #f5b942;
+    --hit: #2563eb;
+    --stand: #16a34a;
+    --double: #d97706;
+    --split: #7c3aed;
+    --danger: #dc2626;
+    --success: #16a34a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: radial-gradient(circle at top, #165938 0%, var(--bg) 55%, var(--bg-dark) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .container {
+    width: 100%;
+    max-width: 560px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+  header h1 {
+    font-size: 1.05rem;
+    margin: 0;
+    letter-spacing: 0.3px;
+  }
+  .stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 700;
+  }
+  .stat-badge {
+    background: rgba(0,0,0,0.38);
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .stat-badge.plus {
+    color: #4ade80;
+    border-color: rgba(74, 222, 128, 0.45);
+  }
+  .stat-badge.minus {
+    color: #f87171;
+    border-color: rgba(248, 113, 113, 0.45);
+  }
+  .controls-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    border-radius: 14px;
+    padding: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  select, .toggle-btn, .small-btn {
+    background: rgba(0, 0, 0, 0.4);
+    color: var(--text);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .toggle-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .toggle-btn.active {
+    background: var(--accent);
+    color: #1a1200;
+    border-color: var(--accent);
+  }
+  .table-area {
+    background: rgba(0, 0, 0, 0.24);
+    border: 1px solid var(--panel-border);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .hand-section {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .hand-label {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    font-weight: 700;
+  }
+  .hand-value {
+    background: rgba(0,0,0,0.48);
+    color: var(--accent);
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    margin-left: 6px;
+  }
+  .cards-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    min-height: 120px;
+    align-items: center;
+  }
+  .card {
+    width: 80px;
+    height: 114px;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.42);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6px 8px;
+    font-weight: 800;
+    user-select: none;
+    position: relative;
+    border: 1px solid #d1d5db;
+  }
+  .card.red { color: #dc2626; }
+  .card.black { color: #111827; }
+  .card-corner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1;
+    font-size: 1.1rem;
+    width: fit-content;
+  }
+  .card-corner.bottom {
+    align-self: flex-end;
+    transform: rotate(180deg);
+  }
+  .card-center {
+    font-size: 1.7rem;
+    text-align: center;
+    line-height: 1;
+  }
+  .split-hands {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .split-box {
+    flex: 1;
+    min-width: 210px;
+    padding: 8px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    background: rgba(255,255,255,0.05);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+  .split-box.active-hand {
+    border-color: var(--accent);
+    background: rgba(245, 185, 66, 0.12);
+  }
+  .feedback-box {
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 0.94rem;
+    line-height: 1.4;
+    border: 1px solid var(--panel-border);
+    background: rgba(0,0,0,0.38);
+    min-height: 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+  }
+  .feedback-box.ok {
+    background: rgba(21, 128, 61, 0.38);
+    border-color: #4ade80;
+  }
+  .feedback-box.err {
+    background: rgba(220, 38, 38, 0.38);
+    border-color: #f87171;
+  }
+  .feedback-box.info {
+    background: rgba(245, 185, 66, 0.2);
+    border-color: var(--accent);
+  }
+  .actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .action-btn {
+    border: none;
+    border-radius: 14px;
+    padding: 15px 10px;
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: #fff;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+  }
+  .action-btn:active { transform: scale(0.97); }
+  .action-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+  }
+  .btn-hit { background: var(--hit); }
+  .btn-stand { background: var(--stand); }
+  .btn-double { background: var(--double); }
+  .btn-split { background: var(--split); }
+  .btn-next {
+    grid-column: span 2;
+    background: var(--accent);
+    color: #1c1300;
+    font-size: 1.1rem;
+  }
+  .card.back {
+    background: repeating-linear-gradient(45deg, #1e3a8a 0 8px, #2d4fb3 8px 16px);
+    border: 4px solid #fff;
+  }
+  .review-btn { width: 100%; padding: 11px 10px; }
+  .review-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .footer-tools {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .footer-tools .small-btn {
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.82);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #122b1e;
+    border: 1px solid var(--panel-border);
+    border-radius: 16px;
+    max-width: 560px;
+    width: 100%;
+    max-height: 88vh;
+    overflow-y: auto;
+    padding: 14px;
+    color: var(--text);
+  }
+  .modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+  .modal-header h2 { margin: 0; font-size: 1.05rem; }
+  table.strat-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.72rem;
+    margin-bottom: 14px;
+    text-align: center;
+    table-layout: fixed;
+  }
+  table.strat-table th, table.strat-table td {
+    border: 1px solid rgba(255,255,255,0.18);
+    padding: 4px 1px;
+    overflow: hidden;
+  }
+  table.strat-table th:first-child {
+    width: 22%;
+    text-align: left;
+    padding-left: 4px;
+  }
+  table.strat-table th { background: rgba(0,0,0,0.45); }
+  .c-H { background: #1d4ed8; }
+  .c-S { background: #15803d; }
+  .c-D { background: #b45309; }
+  .c-P { background: #6d28d9; }
+
+  /* Auswertungs-Matrix (Heatmap) */
+  .legend-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: rgba(0,0,0,0.3);
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mark-ok {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: #16a34a;
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.75rem;
+  }
+  .mark-err {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: #dc2626;
+    color: #fff;
+    font-weight: 900;
+    font-size: 0.75rem;
+  }
+  .mark-mix {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    background: #eab308;
+    color: #1a1200;
+    font-weight: 900;
+    font-size: 0.75rem;
+  }
+  td.cell-empty {
+    background: rgba(255,255,255,0.03);
+    color: rgba(255,255,255,0.25);
+  }
+  td.cell-ok {
+    background: rgba(22, 163, 74, 0.35);
+    color: #86efac;
+    font-weight: 800;
+  }
+  td.cell-err {
+    background: rgba(220, 38, 38, 0.42);
+    color: #fca5a5;
+    font-weight: 800;
+  }
+  td.cell-mix {
+    background: rgba(234, 179, 8, 0.35);
+    color: #fde047;
+    font-weight: 800;
+  }
+  .cell-sub {
+    display: block;
+    font-size: 0.58rem;
+    font-weight: 600;
+    opacity: 0.85;
+    line-height: 1;
+    margin-top: 1px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Black Jack Trainer (5 &euro;)</h1>
+    <div class="stats">
+      <div class="stat-badge" id="scoreBadge">0 / 0 (0%)</div>
+      <div class="stat-badge" id="bankrollBadge">Bilanz: 0,00 &euro;</div>
+      <button class="small-btn" id="resetStatsBtn" title="Statistik, Bilanz, Auswertung &amp; gemerkte Fehler zurücksetzen">&#8634;</button>
+    </div>
+  </header>
+
+  <div class="controls-bar">
+    <select id="filterSelect" aria-label="Handtyp filtern">
+      <option value="all">Alle Hände</option>
+      <option value="hard">Nur Hard Hands</option>
+      <option value="soft">Nur Soft Hands (mit Ass)</option>
+      <option value="pair">Nur Paare (Splits)</option>
+    </select>
+    <button class="toggle-btn" id="enHcBtn">EU-Regel (ENHC): AN</button>
+    <button class="toggle-btn" id="bayernBtn" aria-pressed="false">Bayern-Regeln: AUS</button>
+    <button class="toggle-btn review-btn" id="coverBtn" aria-pressed="false">Alle Varianten durchspielen: AUS</button>
+    <button class="toggle-btn review-btn" id="reviewBtn" disabled>Fehler wiederholen (0)</button>
+  </div>
+
+  <div class="table-area">
+    <div class="hand-section">
+      <div class="hand-label">Dealer <span class="hand-value" id="dealerVal">0</span></div>
+      <div class="cards-row" id="dealerCards"></div>
+    </div>
+
+    <div class="hand-section" id="singlePlayerSection">
+      <div class="hand-label">Deine Hand (Einsatz: <span id="activeBetLabel">5,00 &euro;</span>) <span class="hand-value" id="playerVal">0</span></div>
+      <div class="cards-row" id="playerCards"></div>
+    </div>
+
+    <div class="split-hands" id="splitPlayerSection" style="display:none;"></div>
+
+    <div class="feedback-box" id="feedbackBox">
+      Einsatz: 5,00 &euro; &ndash; Wähle deinen Zug nach der Basisstrategie!
+    </div>
+
+    <div class="actions-grid" id="actionsGrid">
+      <button class="action-btn btn-hit" id="btnHit">Hit (Ziehen)</button>
+      <button class="action-btn btn-stand" id="btnStand">Stand (Halten)</button>
+      <button class="action-btn btn-double" id="btnDouble">Double (Verdoppeln)</button>
+      <button class="action-btn btn-split" id="btnSplit">Split (Teilen)</button>
+      <button class="action-btn btn-next" id="btnNext" style="display:none;">Nächste Hand (5 &euro;) &#9654;</button>
+    </div>
+  </div>
+
+  <div class="footer-tools">
+    <button class="small-btn" id="openCheatBtn">Spickzettel</button>
+    <button class="small-btn" id="openMatrixBtn">Fehler-Matrix</button>
+    <button class="small-btn" id="openCoverBtn">Schon gespielt</button>
+  </div>
+</div>
+
+<!-- Spickzettel Modal -->
+<div class="modal-backdrop" id="cheatModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Basisstrategie-Spickzettel</h2>
+      <button class="small-btn" id="closeCheatBtn">&#10005; Schließen</button>
+    </div>
+    <p style="font-size:0.78rem;color:var(--muted);margin-top:0;">
+      <strong>H</strong> = Hit (Ziehen) &middot; <strong>S</strong> = Stand (Halten) &middot; <strong>D</strong> = Double (sonst H) &middot; <strong>Ds</strong> = Double (sonst S) &middot; <strong>P</strong> = Split
+    </p>
+    <p id="cheatModeNote" style="font-size:0.78rem;color:var(--accent);margin:0 0 6px;"></p>
+    <div id="cheatTablesContainer"></div>
+  </div>
+</div>
+
+<!-- Fehler-Matrix Modal -->
+<div class="modal-backdrop" id="matrixModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Deine Trainings-Auswertung</h2>
+      <button class="small-btn" id="closeMatrixBtn">&#10005; Schließen</button>
+    </div>
+    <div class="legend-pills">
+      <span class="legend-item"><span class="mark-ok">&#10003;</span> Immer richtig</span>
+      <span class="legend-item"><span class="mark-err">&#10005;</span> Immer falsch</span>
+      <span class="legend-item"><span class="mark-mix">&#9679;</span> Gemischt (mind. 1x falsch &amp; 1x richtig)</span>
+    </div>
+    <p style="font-size:0.76rem;color:var(--muted);margin-top:0;">
+      Unter dem Symbol steht <strong>Richtig/Gesamt</strong> (z.&nbsp;B. 1/2). Mit dem Reset-Pfeil (&#8634;) oben setzt du Statistik, Bilanz, Markierungen, gemerkte Fehler und den Durchgang zurück.
+    </p>
+    <div id="matrixTablesContainer"></div>
+  </div>
+</div>
+
+<!-- Übersicht Durchgang -->
+<div class="modal-backdrop" id="coverModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Schon gespielt</h2>
+      <button class="small-btn" id="closeCoverBtn">&#10005; Schließen</button>
+    </div>
+    <div class="legend-pills">
+      <span class="legend-item"><span class="mark-ok">&#10003;</span> In diesem Durchgang gespielt</span>
+      <span class="legend-item"><strong>&middot;</strong> Noch offen</span>
+    </div>
+    <p id="coverSummary" style="font-size:0.8rem;color:var(--accent);margin:0 0 6px;"></p>
+    <div id="coverTablesContainer"></div>
+  </div>
+</div>
+
+<script>
+const BASE_BET = 5.0;
+
+const SUITS = [
+  { code: 'S', sym: '&spades;', color: 'black' },
+  { code: 'C', sym: '&clubs;', color: 'black' },
+  { code: 'H', sym: '&hearts;', color: 'red' },
+  { code: 'D', sym: '&diams;', color: 'red' }
+];
+const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const DEALER_COLS = ['2','3','4','5','6','7','8','9','10','A'];
+
+let stats = { correct: 0, total: 0, netProfit: 0 };
+// historyMap: key = "hard|16|10" -> { ok: 0, err: 0 }
+let historyMap = {};
+let enhc = true;
+// Bayern-Modus: Spielbanken Bayern verdoppeln nur bei einem Punktwert von 9, 10 oder 11
+// (keine Soft Hands), und der Dealer zieht seine zweite Karte erst am Ende (EU-Regel)
+let bayern = false;
+let filterMode = 'all';
+
+// Fehler-Wiederholung: jede falsch gespielte Situation bleibt gespeichert,
+// bis sie im Wiederholungsmodus REVIEW_GOAL-mal in Folge richtig gespielt wurde.
+const REVIEW_GOAL = 2;
+const STORE_KEY = 'bjTrainerV3';
+let errorPool = {};
+let reviewMode = false;
+let currentReviewKey = null;
+
+// Durchlauf-Modus: jedes Tabellenfeld (Hand x Dealer-Karte) kommt einmal als Starthand,
+// erst danach beginnt ein neuer Durchgang
+let coverMode = false;
+let coverDone = {};
+let currentCoverKey = null;
+
+function saveProgress() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ stats: stats, historyMap: historyMap, errorPool: errorPool, enhc: enhc, bayern: bayern, coverMode: coverMode, coverDone: coverDone }));
+  } catch (e) { /* Speicher nicht verfügbar: Trainer läuft ohne Speichern weiter */ }
+}
+
+function loadProgress() {
+  try {
+    const d = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (!d || !d.stats) return;
+    stats = d.stats;
+    historyMap = d.historyMap || {};
+    errorPool = d.errorPool || {};
+    enhc = d.enhc !== false;
+    bayern = d.bayern === true;
+    if (bayern) enhc = true;
+    coverMode = d.coverMode === true;
+    coverDone = d.coverDone || {};
+    // Stände aus älteren Versionen mit zusammengefassten Zeilen (z. B. 13-14) übernehmen
+    const valid = {};
+    TABLE_SCHEMA.forEach(function(sec) { sec.rows.forEach(function(row) { DEALER_COLS.forEach(function(c) { valid[row.key + '|' + c] = true; }); }); });
+    [historyMap, coverDone].forEach(function(m) { Object.keys(m).forEach(function(k) { if (!valid[k]) delete m[k]; }); });
+    const oldPool = errorPool;
+    errorPool = {};
+    Object.keys(oldPool).forEach(function(k) {
+      const it = oldPool[k];
+      errorPool[getReviewKey({ cards: it.cards.map(function(x) { return { rank: x }; }), fromSplit: it.fromSplit }, { rank: it.dealer })] = it;
+    });
+  } catch (e) { /* nichts gespeichert */ }
+}
+
+// Mit 3+ Karten ist Verdoppeln nicht möglich, deshalb getrennt merken
+function getReviewKey(handObj, dealerCard) {
+  return getMatrixKey(handObj, dealerCard) + '|' + (handObj.cards.length === 2 ? '2' : '3+');
+}
+
+// Liefert einen kurzen Hinweistext für das Feedback
+function updateErrorPool(handObj, dealerCard, isRight) {
+  const key = getReviewKey(handObj, dealerCard);
+  if (!isRight) {
+    errorPool[key] = {
+      cards: handObj.cards.map(function(c) { return c.rank; }),
+      dealer: dealerCard.rank,
+      fromSplit: handObj.fromSplit,
+      streak: 0
+    };
+    return '<br><em>Für die Wiederholung gemerkt.</em>';
+  }
+  if (reviewMode && errorPool[key]) {
+    errorPool[key].streak++;
+    if (errorPool[key].streak >= REVIEW_GOAL) {
+      delete errorPool[key];
+      const left = Object.keys(errorPool).length;
+      return '<br><em>Gemeistert! ' + (left ? 'Noch offen: ' + left + '.' : 'Alle Fehler sind abgearbeitet.') + '</em>';
+    }
+    return '<br><em>Noch ' + (REVIEW_GOAL - errorPool[key].streak) + 'x richtig, dann gilt diese Situation als gemeistert.</em>';
+  }
+  return '';
+}
+
+function updateReviewUI() {
+  const n = Object.keys(errorPool).length;
+  const btn = document.getElementById('reviewBtn');
+  btn.textContent = reviewMode ? 'Wiederholung beenden (noch ' + n + ')' : 'Fehler wiederholen (' + n + ')';
+  btn.disabled = !reviewMode && n === 0;
+  btn.classList.toggle('active', reviewMode);
+  document.getElementById('btnNext').innerHTML = (reviewMode && n > 0 ? 'Nächste Wiederholung' : 'Nächste Hand (5 &euro;)') + ' &#9654;';
+}
+
+// Alle Tabellenfelder des gewählten Handtyps
+function coverKeys() {
+  const keys = [];
+  TABLE_SCHEMA.forEach(function(sec) {
+    if (filterMode !== 'all' && sec.cat !== filterMode) return;
+    sec.rows.forEach(function(row) {
+      DEALER_COLS.forEach(function(d) { keys.push(row.key + '|' + d); });
+    });
+  });
+  return keys;
+}
+
+// Alle Zwei-Karten-Starthände, die zu einer Tabellenzeile gehören (ohne Black Jack)
+function startHandsFor(rowKey) {
+  const found = [];
+  RANKS.forEach(function(a) {
+    RANKS.forEach(function(b) {
+      const cards = [{ rank: a }, { rank: b }];
+      if (evalHand(cards).total === 21) return;
+      if (getMatrixKey({ cards: cards, fromSplit: false }, { rank: '2' }) === rowKey + '|2') found.push([a, b]);
+    });
+  });
+  return found;
+}
+
+function updateCoverUI() {
+  const btn = document.getElementById('coverBtn');
+  const keys = coverKeys();
+  const done = keys.filter(function(k) { return coverDone[k]; }).length;
+  btn.textContent = 'Alle Varianten durchspielen: ' + (coverMode ? 'AN (' + done + ' / ' + keys.length + ')' : 'AUS');
+  btn.classList.toggle('active', coverMode);
+  btn.setAttribute('aria-pressed', String(coverMode));
+}
+
+function updateEnhcUI() {
+  const btn = document.getElementById('enHcBtn');
+  btn.textContent = 'EU-Regel (ENHC): ' + (enhc ? 'AN' : 'AUS');
+  btn.classList.toggle('active', enhc);
+  btn.disabled = bayern;
+  btn.title = bayern ? 'In Bayern gilt immer die EU-Regel' : '';
+  const bb = document.getElementById('bayernBtn');
+  bb.textContent = 'Bayern-Regeln: ' + (bayern ? 'AN' : 'AUS');
+  bb.classList.toggle('active', bayern);
+  bb.setAttribute('aria-pressed', String(bayern));
+  buildCheatTables();
+}
+
+// Darf diese Hand verdoppelt werden?
+function canDoubleHand(handObj) {
+  if (handObj.cards.length !== 2) return false;
+  if (!bayern) return true;
+  const ev = evalHand(handObj.cards);
+  return !ev.isSoft && ev.total >= 9 && ev.total <= 11;
+}
+
+let state = {
+  dealerCards: [],
+  holeCard: null, // nur ohne EU-Regel: verdeckte zweite Dealer-Karte
+  hands: [],
+  activeHandIdx: 0,
+  roundOver: false
+};
+
+function formatEuro(amount) {
+  const sign = amount > 0 ? '+' : '';
+  return sign + amount.toFixed(2).replace('.', ',') + ' €';
+}
+
+function randomCard(forcedRank = null) {
+  const suit = SUITS[Math.floor(Math.random() * SUITS.length)];
+  const rank = forcedRank || RANKS[Math.floor(Math.random() * RANKS.length)];
+  return { rank: rank, sym: suit.sym, color: suit.color };
+}
+
+function cardPoint(rank) {
+  if (rank === 'A') return 11;
+  if (['K','Q','J','10'].includes(rank)) return 10;
+  return parseInt(rank, 10);
+}
+
+function evalHand(cards) {
+  let total = 0;
+  let aces = 0;
+  for (let i = 0; i < cards.length; i++) {
+    const c = cards[i];
+    if (c.rank === 'A') {
+      aces++;
+      total += 11;
+    } else {
+      total += cardPoint(c.rank);
+    }
+  }
+  while (total > 21 && aces > 0) {
+    total -= 10;
+    aces--;
+  }
+  return { total: total, isSoft: aces > 0 };
+}
+
+function dealerUpCol(card) {
+  if (card.rank === 'A') return 'A';
+  if (['K','Q','J','10'].includes(card.rank)) return '10';
+  return card.rank;
+}
+
+function dealerUpVal(card) {
+  return card.rank === 'A' ? 11 : cardPoint(card.rank);
+}
+
+// Ordnet jede Spielsituation exakt einer Tabellenzeile zu (für die Auswertungs-Matrix)
+function getMatrixKey(handObj, dealerCard) {
+  const dCol = dealerUpCol(dealerCard);
+  const cards = handObj.cards;
+  const ev = evalHand(cards);
+  const canSplit = cards.length === 2 && !handObj.fromSplit && cardPoint(cards[0].rank) === cardPoint(cards[1].rank);
+
+  if (canSplit) {
+    const p = cards[0].rank === 'A' ? 'A' : cardPoint(cards[0].rank);
+    return 'pair|' + p + ',' + p + '|' + dCol;
+  }
+  if (ev.isSoft) return 'soft|A,' + Math.min(ev.total - 11, 9) + '|' + dCol;
+  return 'hard|' + Math.min(ev.total, 20) + '|' + dCol; // mit 21 ist die Hand automatisch fertig
+}
+
+function recordMatrixResult(key, isRight) {
+  // Hard 4 und 20 entstehen nur nach Hit oder Split und haben keine Tabellenzeile
+  if (/^hard\|(4|20)\|/.test(key)) return;
+  if (!historyMap[key]) {
+    historyMap[key] = { ok: 0, err: 0 };
+  }
+  if (isRight) {
+    historyMap[key].ok++;
+  } else {
+    historyMap[key].err++;
+  }
+}
+
+function getBestMove(handObj, dealerCard) {
+  const allowed = canDoubleHand(handObj);
+  const best = baseBestMove(handObj, dealerCard, allowed);
+  if (bayern && !allowed && handObj.cards.length === 2 && baseBestMove(handObj, dealerCard, true).move === 'D') {
+    best.reason = 'Bayern-Regel: Verdoppeln nur mit 9, 10 oder 11 &ndash; deshalb ' + moveLabel(best.move) + '. ' + best.reason;
+  }
+  return best;
+}
+
+function baseBestMove(handObj, dealerCard, doubleAllowed) {
+  const cards = handObj.cards;
+  const dVal = dealerUpVal(dealerCard);
+  const ev = evalHand(cards);
+  const total = ev.total;
+  const isSoft = ev.isSoft;
+  const canDouble = cards.length === 2 && doubleAllowed;
+  const canSplit = cards.length === 2 && !handObj.fromSplit && cardPoint(cards[0].rank) === cardPoint(cards[1].rank);
+
+  if (canSplit) {
+    const pVal = cardPoint(cards[0].rank);
+    if (pVal === 11) {
+      if (enhc && dVal === 11) return { move: 'H', reason: 'EU-Regel (ENHC): Gegen ein Dealer-Ass teilt man Asse nicht (Verlustrisiko beider Einsätze bei Dealer-Black-Jack).' };
+      return { move: 'P', reason: 'Asse werden immer geteilt &ndash; zwei Chancen auf 21 Punkte.' };
+    }
+    if (pVal === 10) return { move: 'S', reason: 'Zehner (20 Punkte) werden niemals geteilt &ndash; eine fast sichere Gewinnhand.' };
+    if (pVal === 9) {
+      if (dVal === 7) return { move: 'S', reason: '9er bleiben gegen 7 stehen &ndash; mit 18 schlägst du die wahrscheinliche 17 des Dealers.' };
+      if (dVal >= 10) return { move: 'S', reason: '9er bleiben gegen 10 und Ass stehen &ndash; Teilen würde hier nur mehr Geld in eine ungünstige Lage bringen.' };
+      return { move: 'P', reason: '9er werden gegen 2&ndash;6 sowie 8 und 9 geteilt.' };
+    }
+    if (pVal === 8) {
+      if (enhc && (dVal === 10 || dVal === 11)) return { move: 'H', reason: 'EU-Regel (ENHC): Gegen 10 oder Ass teilt man 8er nicht, da der Dealer bei einem Black Jack beide Einsätze einzieht.' };
+      return { move: 'P', reason: 'Achten werden immer geteilt &ndash; aus der schlechten 16 werden zwei starke Start-8er.' };
+    }
+    if (pVal === 7) {
+      if (dVal <= 7) return { move: 'P', reason: '7er werden gegen schwache bis mittlere Dealer-Karten (2&ndash;7) geteilt.' };
+      return { move: 'H', reason: 'Gegen 8 bis Ass sind 7er zu schwach zum Teilen &ndash; Karte ziehen.' };
+    }
+    if (pVal === 6) {
+      if (dVal <= 6) return { move: 'P', reason: '6er werden gegen schwache Dealer-Karten (2&ndash;6) geteilt.' };
+      return { move: 'H', reason: 'Gegen 7 bis Ass zieht man bei einem 6er-Paar (12).' };
+    }
+    if (pVal === 4) {
+      if (dVal === 5 || dVal === 6) return { move: 'P', reason: '4er werden nur gegen die schwächsten Dealer-Karten (5 und 6) geteilt.' };
+      return { move: 'H', reason: '4er (8 Punkte) werden sonst nicht geteilt &ndash; Karte ziehen.' };
+    }
+    if (pVal === 2 || pVal === 3) {
+      if (dVal <= 7) return { move: 'P', reason: pVal + 'er werden gegen Dealer 2&ndash;7 geteilt.' };
+      return { move: 'H', reason: 'Gegen Dealer 8 bis Ass zieht man bei einem ' + pVal + 'er-Paar.' };
+    }
+  }
+
+  if (isSoft) {
+    if (total >= 20) return { move: 'S', reason: 'Soft 20 oder 21 ist extrem stark &ndash; immer stehen bleiben.' };
+    if (total === 19) {
+      return { move: 'S', reason: 'Soft 19 ist stark &ndash; immer stehen bleiben (der Dealer bleibt hier bei Soft 17 stehen).' };
+    }
+    if (total === 18) {
+      if (dVal >= 3 && dVal <= 6) {
+        if (canDouble) return { move: 'D', reason: 'Soft 18 gegen schwache Dealer-Karten (3&ndash;6) verdoppeln!' };
+        return { move: 'S', reason: 'Soft 18 bleibt gegen 3&ndash;6 stehen, wenn Verdoppeln nicht mehr möglich ist.' };
+      }
+      if (dVal === 2 || dVal === 7 || dVal === 8) return { move: 'S', reason: 'Soft 18 reicht gegen 2, 7 und 8 aus &ndash; stehen bleiben.' };
+      return { move: 'H', reason: 'Gegen starke Dealer-Karten (9, 10, Ass) reicht 18 oft nicht &ndash; wegen des Asses kannst du dich nicht überkaufen.' };
+    }
+    if (total === 17) {
+      if (dVal >= 3 && dVal <= 6 && canDouble) return { move: 'D', reason: 'Soft 17 gegen schwache Dealer-Karten (3&ndash;6) verdoppeln!' };
+      return { move: 'H', reason: 'Soft 17 niemals stehen lassen &ndash; Karte ziehen.' };
+    }
+    if (total === 15 || total === 16) {
+      if (dVal >= 4 && dVal <= 6 && canDouble) return { move: 'D', reason: 'Soft ' + total + ' gegen Dealer 4&ndash;6 verdoppeln!' };
+      return { move: 'H', reason: 'Bei Soft ' + total + ' kannst du dich nicht überkaufen &ndash; Karte ziehen.' };
+    }
+    if (total === 13 || total === 14) {
+      if ((dVal === 5 || dVal === 6) && canDouble) return { move: 'D', reason: 'Soft ' + total + ' gegen die schwache Dealer-5 oder -6 verdoppeln!' };
+      return { move: 'H', reason: 'Bei Soft ' + total + ' immer weiter ziehen.' };
+    }
+  }
+
+  if (total >= 17) return { move: 'S', reason: 'Ab Hard 17 bleibst du immer stehen &ndash; das Überkauf-Risiko ist zu hoch.' };
+  if (total >= 13 && total <= 16) {
+    if (dVal <= 6) return { move: 'S', reason: 'Gegen eine schwache Dealer-Karte (' + dealerCard.rank + ') bleibst du mit ' + total + ' stehen und lässt den Dealer überkaufen.' };
+    return { move: 'H', reason: 'Gegen eine starke Dealer-Karte (' + dealerCard.rank + ') musst du bei ' + total + ' ziehen.' };
+  }
+  if (total === 12) {
+    if (dVal >= 4 && dVal <= 6) return { move: 'S', reason: 'Bei 12 bleibst du nur gegen 4, 5 oder 6 stehen.' };
+    return { move: 'H', reason: 'Bei 12 gegen ' + dealerCard.rank + ' ist Ziehen langfristig besser als Stehenbleiben.' };
+  }
+  if (total === 11) {
+    if (canDouble) {
+      if (enhc && (dVal === 10 || dVal === 11)) return { move: 'H', reason: 'EU-Regel (ENHC): Gegen 10 oder Ass verdoppelt man bei 11 nicht.' };
+      if (!enhc && dVal === 11) return { move: 'H', reason: 'Gegen ein Dealer-Ass wird bei 11 in Mehrdeck-Spielen nur gezogen.' };
+      return { move: 'D', reason: 'Mit 11 Punkten hast du die beste Ausgangslage &ndash; verdoppeln!' };
+    }
+    return { move: 'H', reason: 'Mit 11 Punkten immer eine Karte ziehen.' };
+  }
+  if (total === 10) {
+    if (canDouble && dVal <= 9) return { move: 'D', reason: 'Mit 10 Punkten gegen Dealer 2&ndash;9 immer verdoppeln!' };
+    return { move: 'H', reason: 'Mit 10 Punkten gegen 10/Ass (oder nach gezogenem Hit) Karte ziehen.' };
+  }
+  if (total === 9) {
+    if (canDouble && dVal >= 3 && dVal <= 6) return { move: 'D', reason: 'Mit 9 Punkten gegen die schwachen Dealer-Karten 3&ndash;6 verdoppeln!' };
+    return { move: 'H', reason: 'Mit 9 Punkten eine weitere Karte ziehen.' };
+  }
+  return { move: 'H', reason: 'Mit ' + total + ' Punkten kannst du dich nicht überkaufen &ndash; Karte ziehen.' };
+}
+
+function dealNewRound() {
+  state.roundOver = false;
+  state.activeHandIdx = 0;
+  state.holeCard = null;
+  currentCoverKey = null;
+
+  if (reviewMode && Object.keys(errorPool).length === 0) reviewMode = false;
+  if (reviewMode) {
+    dealReviewRound();
+    return;
+  }
+  currentReviewKey = null;
+  if (coverMode) {
+    dealCoverRound();
+    return;
+  }
+  state.dealerCards = [randomCard()];
+  if (!enhc) state.holeCard = randomCard();
+
+  let c1, c2;
+  if (filterMode === 'pair') {
+    const r = RANKS[Math.floor(Math.random() * RANKS.length)];
+    c1 = randomCard(r);
+    c2 = randomCard(r);
+  } else if (filterMode === 'soft') {
+    // ohne 10er-Werte: A+10 wäre ein Black Jack ohne Entscheidung
+    const nonAces = RANKS.filter(function(r) { return cardPoint(r) < 10; });
+    const r2 = nonAces[Math.floor(Math.random() * nonAces.length)];
+    c1 = randomCard('A');
+    c2 = randomCard(r2);
+  } else if (filterMode === 'hard') {
+    while (true) {
+      c1 = randomCard();
+      c2 = randomCard();
+      if (c1.rank !== 'A' && c2.rank !== 'A' && cardPoint(c1.rank) !== cardPoint(c2.rank)) {
+        const sum = cardPoint(c1.rank) + cardPoint(c2.rank);
+        if (sum < 20) break;
+      }
+    }
+  } else {
+    c1 = randomCard();
+    c2 = randomCard();
+  }
+
+  const initialEval = evalHand([c1, c2]);
+  const isBJ = (initialEval.total === 21);
+
+  state.hands = [{
+    cards: [c1, c2],
+    bet: BASE_BET,
+    done: isBJ,
+    doubled: false,
+    fromSplit: false,
+    isNaturalBJ: isBJ
+  }];
+
+  if (isBJ) {
+    setFeedback('info', '<strong>Black Jack (21 Punkte)!</strong> Auszahlung 3:2.');
+    finishRound();
+  } else if (state.holeCard && evalHand([state.dealerCards[0], state.holeCard]).total === 21) {
+    // US-Regel: Der Dealer prüft sofort auf Black Jack, nur der Grundeinsatz ist verloren
+    setFeedback('info', '<strong>Der Dealer hat Black Jack.</strong> Ohne EU-Regel prüft er das sofort &ndash; keine Entscheidung nötig.');
+    finishRound();
+  } else {
+    setFeedback('', 'Einsatz: 5,00 € &ndash; Wähle deinen Zug nach der Basisstrategie!');
+  }
+  render();
+}
+
+function dealCoverRound() {
+  const all = coverKeys();
+  let open = all.filter(function(k) { return !coverDone[k]; });
+  let lapText = '';
+  if (open.length === 0) {
+    all.forEach(function(k) { delete coverDone[k]; });
+    open = all;
+    lapText = '<strong>Geschafft! Alle ' + all.length + ' Varianten gespielt &ndash; neuer Durchgang.</strong>';
+    saveProgress();
+  }
+  currentCoverKey = open[Math.floor(Math.random() * open.length)];
+  const cut = currentCoverKey.lastIndexOf('|');
+  const col = currentCoverKey.slice(cut + 1);
+  const options = startHandsFor(currentCoverKey.slice(0, cut));
+  const pick = options[Math.floor(Math.random() * options.length)];
+  const tens = ['10', 'J', 'Q', 'K'];
+
+  state.dealerCards = [randomCard(col === '10' ? tens[Math.floor(Math.random() * tens.length)] : col)];
+  if (!enhc) {
+    do { state.holeCard = randomCard(); } while (evalHand([state.dealerCards[0], state.holeCard]).total === 21);
+  }
+  state.hands = [{
+    cards: pick.map(function(x) { return randomCard(x); }),
+    bet: BASE_BET,
+    done: false,
+    doubled: false,
+    fromSplit: false,
+    isNaturalBJ: false
+  }];
+  setFeedback(lapText ? 'info' : '', lapText + '<span>Einsatz: 5,00 € &ndash; Wähle deinen Zug nach der Basisstrategie!</span>');
+  render();
+}
+
+function dealReviewRound() {
+  let keys = Object.keys(errorPool);
+  if (keys.length > 1) keys = keys.filter(function(k) { return k !== currentReviewKey; });
+  currentReviewKey = keys[Math.floor(Math.random() * keys.length)];
+  const item = errorPool[currentReviewKey];
+
+  state.dealerCards = [randomCard(item.dealer)];
+  if (!enhc) {
+    do { state.holeCard = randomCard(); } while (evalHand([state.dealerCards[0], state.holeCard]).total === 21);
+  }
+  state.hands = [{
+    cards: item.cards.map(function(r) { return randomCard(r); }),
+    bet: BASE_BET,
+    done: false,
+    doubled: false,
+    fromSplit: item.fromSplit,
+    isNaturalBJ: false
+  }];
+  setFeedback('info', '<strong>Wiederholung: Diese Situation hattest du falsch.</strong><span>' +
+    (item.fromSplit ? 'Hand aus einem Split, erneutes Teilen ist nicht möglich. ' : '') +
+    'In Folge richtig: ' + item.streak + ' von ' + REVIEW_GOAL + '. Zählt nicht zur Bilanz.</span>');
+  render();
+}
+
+function setFeedback(type, html) {
+  const box = document.getElementById('feedbackBox');
+  box.className = 'feedback-box' + (type ? ' ' + type : '');
+  box.innerHTML = html;
+}
+
+function updateStatsUI() {
+  const pct = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
+  document.getElementById('scoreBadge').textContent = stats.correct + ' / ' + stats.total + ' (' + pct + '%)';
+
+  const brBadge = document.getElementById('bankrollBadge');
+  brBadge.textContent = 'Bilanz: ' + formatEuro(stats.netProfit);
+  brBadge.className = 'stat-badge' + (stats.netProfit > 0 ? ' plus' : (stats.netProfit < 0 ? ' minus' : ''));
+  saveProgress();
+}
+
+function moveLabel(code) {
+  return { H: 'Hit (Ziehen)', S: 'Stand (Halten)', D: 'Double (Verdoppeln)', P: 'Split (Teilen)' }[code];
+}
+
+function handleAction(playerMove) {
+  if (state.roundOver) return;
+  const hand = state.hands[state.activeHandIdx];
+  const best = getBestMove(hand, state.dealerCards[0]);
+  const matrixKey = getMatrixKey(hand, state.dealerCards[0]);
+
+  stats.total++;
+  const isRight = (playerMove === best.move);
+  if (isRight) stats.correct++;
+  recordMatrixResult(matrixKey, isRight);
+  const reviewNote = updateErrorPool(hand, state.dealerCards[0], isRight);
+  best.reason += reviewNote;
+  if (currentCoverKey) {
+    coverDone[currentCoverKey] = 1; // abgehakt, sobald die Starthand gespielt ist
+    currentCoverKey = null;
+  }
+  updateStatsUI();
+  updateReviewUI();
+
+  const statusHeader = isRight
+    ? '<strong>Richtig! (' + moveLabel(playerMove) + ')</strong>'
+    : '<strong>Nicht optimal (Du: ' + moveLabel(playerMove) + ' &middot; Richtig: ' + moveLabel(best.move) + ')</strong>';
+
+  if (playerMove === 'H') {
+    hand.cards.push(randomCard());
+    const ev = evalHand(hand.cards);
+    if (ev.total > 21) {
+      hand.done = true;
+      setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span><br><strong>Überkauft (' + ev.total + ' Punkte)!</strong>');
+      advanceHandOrFinish();
+    } else if (ev.total === 21) {
+      hand.done = true;
+      setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span><br><strong>21 Punkte erreicht!</strong>');
+      advanceHandOrFinish();
+    } else {
+      setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span><br><em>Neue Punktzahl: ' + (ev.isSoft ? 'Soft ' : '') + ev.total + ' &ndash; wähle deinen nächsten Zug!</em>');
+      render();
+    }
+  } else if (playerMove === 'S') {
+    hand.done = true;
+    setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span>');
+    advanceHandOrFinish();
+  } else if (playerMove === 'D') {
+    hand.cards.push(randomCard());
+    hand.bet = hand.bet * 2;
+    hand.doubled = true;
+    hand.done = true;
+    const ev = evalHand(hand.cards);
+    const bustTxt = ev.total > 21 ? ' &middot; <strong>Überkauft (' + ev.total + ')!</strong>' : ' &middot; Endstand: <strong>' + ev.total + '</strong>';
+    setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span>' + bustTxt);
+    advanceHandOrFinish();
+  } else if (playerMove === 'P') {
+    const c1 = hand.cards[0];
+    const c2 = hand.cards[1];
+    const isAceSplit = (c1.rank === 'A');
+    const h1 = { cards: [c1, randomCard()], bet: BASE_BET, done: isAceSplit, doubled: false, fromSplit: true, isNaturalBJ: false };
+    const h2 = { cards: [c2, randomCard()], bet: BASE_BET, done: isAceSplit, doubled: false, fromSplit: true, isNaturalBJ: false };
+    state.hands.splice(state.activeHandIdx, 1, h1, h2);
+
+    if (isAceSplit) {
+      setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span><br><em>Geteilte Asse erhalten je genau eine Karte (2x 5,00 € Einsatz).</em>');
+      finishRound();
+    } else {
+      const ev1 = evalHand(h1.cards);
+      if (ev1.total === 21) h1.done = true;
+      setFeedback(isRight ? 'ok' : 'err', statusHeader + '<span>' + best.reason + '</span><br><em>Spiele jetzt Hand 1 (' + (ev1.isSoft ? 'Soft ' : '') + ev1.total + ' Punkte) weiter!</em>');
+      if (h1.done) {
+        advanceHandOrFinish();
+      } else {
+        render();
+      }
+    }
+  }
+}
+
+function advanceHandOrFinish() {
+  let nextIdx = -1;
+  for (let i = state.activeHandIdx + 1; i < state.hands.length; i++) {
+    if (!state.hands[i].done) {
+      nextIdx = i;
+      break;
+    }
+  }
+  if (nextIdx !== -1) {
+    state.activeHandIdx = nextIdx;
+    const ev = evalHand(state.hands[nextIdx].cards);
+    if (ev.total === 21) {
+      state.hands[nextIdx].done = true;
+      advanceHandOrFinish();
+      return;
+    }
+    const prevHtml = document.getElementById('feedbackBox').innerHTML;
+    const cls = document.getElementById('feedbackBox').className.replace('feedback-box','').trim();
+    setFeedback(cls, prevHtml + '<br><em>Jetzt ist Hand ' + (nextIdx + 1) + ' (' + (ev.isSoft ? 'Soft ' : '') + ev.total + ' Punkte) an der Reihe!</em>');
+    render();
+  } else {
+    finishRound();
+  }
+}
+
+function finishRound() {
+  state.roundOver = true;
+  const anyAlive = state.hands.some(function(h) { return evalHand(h.cards).total <= 21; });
+  const onlyNaturalBJ = (state.hands.length === 1 && state.hands[0].isNaturalBJ);
+
+  if (anyAlive) {
+    if (state.holeCard) {
+      state.dealerCards.push(state.holeCard);
+      state.holeCard = null;
+    }
+    if (onlyNaturalBJ) {
+      if (state.dealerCards.length === 1) state.dealerCards.push(randomCard());
+    } else {
+      while (evalHand(state.dealerCards).total < 17) {
+        state.dealerCards.push(randomCard());
+      }
+    }
+  }
+
+  const dTotal = evalHand(state.dealerCards).total;
+  const dealerHasNaturalBJ = (state.dealerCards.length === 2 && dTotal === 21);
+
+  let roundDelta = 0;
+  const results = state.hands.map(function(h, i) {
+    const pTotal = evalHand(h.cards).total;
+    const prefix = state.hands.length > 1 ? 'Hand ' + (i + 1) + ': ' : '';
+    let delta = 0;
+    let label = '';
+
+    if (pTotal > 21) {
+      delta = -h.bet;
+      label = prefix + 'Verloren (' + formatEuro(delta) + ')';
+    } else if (h.isNaturalBJ) {
+      if (dealerHasNaturalBJ) {
+        delta = 0;
+        label = prefix + 'Unentschieden vs. Dealer BJ (0,00 €)';
+      } else {
+        delta = h.bet * 1.5;
+        label = prefix + 'Black Jack 3:2 (' + formatEuro(delta) + ')';
+      }
+    } else if (dealerHasNaturalBJ) {
+      delta = -h.bet;
+      label = prefix + 'Verloren gegen Dealer BJ (' + formatEuro(delta) + ')';
+    } else if (dTotal > 21) {
+      delta = h.bet;
+      label = prefix + 'Gewonnen, Dealer Bust (' + formatEuro(delta) + ')';
+    } else if (pTotal > dTotal) {
+      delta = h.bet;
+      label = prefix + 'Gewonnen ' + pTotal + ':' + dTotal + ' (' + formatEuro(delta) + ')';
+    } else if (pTotal < dTotal) {
+      delta = -h.bet;
+      label = prefix + 'Verloren ' + pTotal + ':' + dTotal + ' (' + formatEuro(delta) + ')';
+    } else {
+      delta = 0;
+      label = prefix + 'Unentschieden ' + pTotal + ':' + dTotal + ' (0,00 €)';
+    }
+
+    roundDelta += delta;
+    return label;
+  });
+
+  if (!reviewMode) stats.netProfit += roundDelta; // Wiederholungen sind reine Übung
+  updateStatsUI();
+
+  const totalRoundText = state.hands.length > 1 ? ' &rarr; Gesamt: ' + formatEuro(roundDelta) : '';
+  const prevHtml = document.getElementById('feedbackBox').innerHTML;
+  const cls = document.getElementById('feedbackBox').className.replace('feedback-box','').trim();
+  setFeedback(cls, prevHtml + '<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.25);font-weight:700;">' + results.join(' | ') + totalRoundText + '</div>');
+  render();
+}
+
+function renderCardHTML(c) {
+  return '<div class="card ' + c.color + '">' +
+    '<div class="card-corner"><span>' + c.rank + '</span><span>' + c.sym + '</span></div>' +
+    '<div class="card-center">' + c.sym + '</div>' +
+    '<div class="card-corner bottom"><span>' + c.rank + '</span><span>' + c.sym + '</span></div>' +
+  '</div>';
+}
+
+function render() {
+  const dEval = evalHand(state.dealerCards);
+  document.getElementById('dealerVal').textContent = dEval.total;
+  document.getElementById('dealerCards').innerHTML = state.dealerCards.map(renderCardHTML).join('') +
+    (state.holeCard ? '<div class="card back" aria-label="Verdeckte Karte"></div>' : '');
+  updateReviewUI();
+  updateCoverUI();
+
+  const singleSec = document.getElementById('singlePlayerSection');
+  const splitSec = document.getElementById('splitPlayerSection');
+
+  if (state.hands.length === 1) {
+    singleSec.style.display = 'flex';
+    splitSec.style.display = 'none';
+    const h = state.hands[0];
+    const pEval = evalHand(h.cards);
+    document.getElementById('activeBetLabel').textContent = h.bet.toFixed(2).replace('.', ',') + ' €';
+    document.getElementById('playerVal').textContent = (pEval.isSoft && pEval.total <= 21 ? 'Soft ' : '') + pEval.total;
+    document.getElementById('playerCards').innerHTML = h.cards.map(renderCardHTML).join('');
+  } else {
+    singleSec.style.display = 'none';
+    splitSec.style.display = 'flex';
+    splitSec.innerHTML = state.hands.map(function(h, idx) {
+      const pEval = evalHand(h.cards);
+      const isActive = !state.roundOver && idx === state.activeHandIdx;
+      return '<div class="split-box ' + (isActive ? 'active-hand' : '') + '">' +
+        '<div class="hand-label">Hand ' + (idx + 1) + ' (' + h.bet.toFixed(0) + ' &euro;) <span class="hand-value">' + (pEval.isSoft && pEval.total <= 21 ? 'Soft ' : '') + pEval.total + '</span></div>' +
+        '<div class="cards-row">' + h.cards.map(renderCardHTML).join('') + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  const btnHit = document.getElementById('btnHit');
+  const btnStand = document.getElementById('btnStand');
+  const btnDouble = document.getElementById('btnDouble');
+  const btnSplit = document.getElementById('btnSplit');
+  const btnNext = document.getElementById('btnNext');
+
+  if (state.roundOver) {
+    btnHit.style.display = 'none';
+    btnStand.style.display = 'none';
+    btnDouble.style.display = 'none';
+    btnSplit.style.display = 'none';
+    btnNext.style.display = 'block';
+  } else {
+    btnHit.style.display = 'block';
+    btnStand.style.display = 'block';
+    btnDouble.style.display = 'block';
+    btnSplit.style.display = 'block';
+    btnNext.style.display = 'none';
+
+    const curHand = state.hands[state.activeHandIdx];
+    btnDouble.disabled = !canDoubleHand(curHand);
+    btnSplit.disabled = !(curHand.cards.length === 2 && !curHand.fromSplit && cardPoint(curHand.cards[0].rank) === cardPoint(curHand.cards[1].rank));
+  }
+}
+
+const TABLE_SCHEMA = [
+  {
+    cat: 'hard',
+    title: '1. Hard Hands',
+    rows: [
+      { key: 'hard|19', label: '19', moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'hard|18', label: '18', moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'hard|17', label: '17', moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'hard|16',    label: '16',    moves: ['S','S','S','S','S','H','H','H','H','H'] },
+      { key: 'hard|15',    label: '15',    moves: ['S','S','S','S','S','H','H','H','H','H'] },
+      { key: 'hard|14', label: '14', moves: ['S','S','S','S','S','H','H','H','H','H'] },
+      { key: 'hard|13', label: '13', moves: ['S','S','S','S','S','H','H','H','H','H'] },
+      { key: 'hard|12',    label: '12',    moves: ['H','H','S','S','S','H','H','H','H','H'] },
+      { key: 'hard|11',    label: '11',    moves: ['D','D','D','D','D','D','D','D','D','H'] },
+      { key: 'hard|10',    label: '10',    moves: ['D','D','D','D','D','D','D','D','H','H'] },
+      { key: 'hard|9',     label: '9',     moves: ['H','D','D','D','D','H','H','H','H','H'] },
+      { key: 'hard|8', label: '8', moves: ['H','H','H','H','H','H','H','H','H','H'] },
+      { key: 'hard|7', label: '7', moves: ['H','H','H','H','H','H','H','H','H','H'] },
+      { key: 'hard|6', label: '6', moves: ['H','H','H','H','H','H','H','H','H','H'] },
+      { key: 'hard|5', label: '5', moves: ['H','H','H','H','H','H','H','H','H','H'] }
+    ]
+  },
+  {
+    cat: 'soft',
+    title: '2. Soft Hands (Ass = 11)',
+    rows: [
+      { key: 'soft|A,9',     label: 'A,9 (20)', moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'soft|A,8',     label: 'A,8 (19)', moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'soft|A,7',     label: 'A,7 (18)', moves: ['S','Ds','Ds','Ds','Ds','S','S','H','H','H'] },
+      { key: 'soft|A,6',     label: 'A,6 (17)', moves: ['H','D','D','D','D','H','H','H','H','H'] },
+      { key: 'soft|A,5', label: 'A,5 (16)', moves: ['H','H','D','D','D','H','H','H','H','H'] },
+      { key: 'soft|A,4', label: 'A,4 (15)', moves: ['H','H','D','D','D','H','H','H','H','H'] },
+      { key: 'soft|A,3', label: 'A,3 (14)', moves: ['H','H','H','D','D','H','H','H','H','H'] },
+      { key: 'soft|A,2', label: 'A,2 (13)', moves: ['H','H','H','D','D','H','H','H','H','H'] }
+    ]
+  },
+  {
+    cat: 'pair',
+    title: '3. Paare (Splits)',
+    rows: [
+      { key: 'pair|A,A',     label: 'A,A',     moves: ['P','P','P','P','P','P','P','P','P','P'] },
+      { key: 'pair|10,10',   label: '10,10',   moves: ['S','S','S','S','S','S','S','S','S','S'] },
+      { key: 'pair|9,9',     label: '9,9',     moves: ['P','P','P','P','P','S','P','P','S','S'] },
+      { key: 'pair|8,8',     label: '8,8',     moves: ['P','P','P','P','P','P','P','P','P','P'] },
+      { key: 'pair|7,7',     label: '7,7',     moves: ['P','P','P','P','P','P','H','H','H','H'] },
+      { key: 'pair|6,6',     label: '6,6',     moves: ['P','P','P','P','P','H','H','H','H','H'] },
+      { key: 'pair|5,5',     label: '5,5',     moves: ['D','D','D','D','D','D','D','D','H','H'] },
+      { key: 'pair|4,4',     label: '4,4',     moves: ['H','H','H','P','P','H','H','H','H','H'] },
+      { key: 'pair|3,3', label: '3,3', moves: ['P','P','P','P','P','P','H','H','H','H'] },
+      { key: 'pair|2,2', label: '2,2', moves: ['P','P','P','P','P','P','H','H','H','H'] }
+    ]
+  }
+];
+
+// Abweichungen bei EU-Regel (ENHC)
+const ENHC_MOVES = { 'hard|11|10': 'H', 'pair|8,8|10': 'H', 'pair|8,8|A': 'H', 'pair|A,A|A': 'H' };
+
+function buildCheatTables() {
+  document.getElementById('cheatModeNote').textContent = bayern
+    ? 'Bayern-Regeln: 6 Decks, Dealer steht bei Soft 17, EU-Regel, Verdoppeln nur bei 9, 10 oder 11 (auch nach Split).'
+    : 'Dealer steht bei Soft 17, Verdoppeln nach Split erlaubt, EU-Regel ' + (enhc ? 'AN' : 'AUS') + '.';
+  let fullHtml = '';
+  TABLE_SCHEMA.forEach(function(sec) {
+    let html = '<h3 style="font-size:0.88rem;margin:8px 0 4px;">' + sec.title + '</h3><table class="strat-table"><thead><tr><th>Hand \\ D</th>';
+    DEALER_COLS.forEach(function(c) { html += '<th>' + c + '</th>'; });
+    html += '</tr></thead><tbody>';
+    sec.rows.forEach(function(r) {
+      html += '<tr><th>' + r.label + '</th>';
+      for (let i = 0; i < r.moves.length; i++) {
+        let mv = (enhc && ENHC_MOVES[r.key + '|' + DEALER_COLS[i]]) || r.moves[i];
+        // In Bayern keine Soft-Verdopplung: D wird H, Ds wird S
+        if (bayern && sec.cat === 'soft') mv = mv === 'Ds' ? 'S' : (mv === 'D' ? 'H' : mv);
+        const cls = 'c-' + mv[0];
+        html += '<td class="' + cls + '">' + mv + '</td>';
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    fullHtml += html;
+  });
+  document.getElementById('cheatTablesContainer').innerHTML = fullHtml;
+}
+
+function buildMatrixTables() {
+  let fullHtml = '';
+  TABLE_SCHEMA.forEach(function(sec) {
+    let html = '<h3 style="font-size:0.88rem;margin:8px 0 4px;">' + sec.title + '</h3><table class="strat-table"><thead><tr><th>Hand \\ D</th>';
+    DEALER_COLS.forEach(function(c) { html += '<th>' + c + '</th>'; });
+    html += '</tr></thead><tbody>';
+    sec.rows.forEach(function(r) {
+      html += '<tr><th>' + r.label + '</th>';
+      for (let i = 0; i < DEALER_COLS.length; i++) {
+        const dCol = DEALER_COLS[i];
+        const fullKey = r.key + '|' + dCol;
+        const rec = historyMap[fullKey];
+        if (!rec || (rec.ok === 0 && rec.err === 0)) {
+          html += '<td class="cell-empty">&middot;</td>';
+        } else {
+          const total = rec.ok + rec.err;
+          let cls = '';
+          let sym = '';
+          if (rec.err === 0) {
+            cls = 'cell-ok';
+            sym = '&#10003;'; // Grüner Haken: immer richtig
+          } else if (rec.ok === 0) {
+            cls = 'cell-err';
+            sym = '&#10005;'; // Rotes X: immer falsch
+          } else {
+            cls = 'cell-mix';
+            sym = '&#9679;';  // Gelber Kreis: mehrfach gespielt, teils falsch
+          }
+          html += '<td class="' + cls + '" title="' + r.label + ' vs ' + dCol + ': ' + rec.ok + ' richtig, ' + rec.err + ' falsch">' +
+            sym + '<span class="cell-sub">' + rec.ok + '/' + total + '</span></td>';
+        }
+      }
+      html += '</tr>';
+    });
+    html += '</tbody></table>';
+    fullHtml += html;
+  });
+  document.getElementById('matrixTablesContainer').innerHTML = fullHtml;
+}
+
+// Zeigt, welche Varianten im laufenden Durchgang schon gespielt sind
+function buildCoverTables() {
+  let fullHtml = '';
+  let allDone = 0;
+  let allCount = 0;
+  TABLE_SCHEMA.forEach(function(sec) {
+    let done = 0;
+    let body = '';
+    sec.rows.forEach(function(r) {
+      body += '<tr><th>' + r.label + '</th>';
+      DEALER_COLS.forEach(function(c) {
+        const played = !!coverDone[r.key + '|' + c];
+        if (played) done++;
+        body += played ? '<td class="cell-ok">&#10003;</td>' : '<td class="cell-empty">&middot;</td>';
+      });
+      body += '</tr>';
+    });
+    const count = sec.rows.length * DEALER_COLS.length;
+    allDone += done;
+    allCount += count;
+    fullHtml += '<h3 style="font-size:0.88rem;margin:8px 0 4px;">' + sec.title + ' &ndash; ' + done + ' / ' + count + '</h3>' +
+      '<table class="strat-table"><thead><tr><th>Hand \\ D</th>' +
+      DEALER_COLS.map(function(c) { return '<th>' + c + '</th>'; }).join('') +
+      '</tr></thead><tbody>' + body + '</tbody></table>';
+  });
+  document.getElementById('coverSummary').textContent = allDone + ' von ' + allCount + ' Varianten gespielt.' +
+    (coverMode ? '' : ' „Alle Varianten durchspielen“ ist AUS, deshalb wird gerade nichts abgehakt.');
+  document.getElementById('coverTablesContainer').innerHTML = fullHtml;
+}
+
+document.getElementById('btnHit').addEventListener('click', function() { handleAction('H'); });
+document.getElementById('btnStand').addEventListener('click', function() { handleAction('S'); });
+document.getElementById('btnDouble').addEventListener('click', function() { handleAction('D'); });
+document.getElementById('btnSplit').addEventListener('click', function() { handleAction('P'); });
+document.getElementById('btnNext').addEventListener('click', dealNewRound);
+
+document.getElementById('filterSelect').addEventListener('change', function(e) {
+  filterMode = e.target.value;
+  reviewMode = false;
+  dealNewRound();
+});
+
+document.getElementById('bayernBtn').addEventListener('click', function() {
+  bayern = !bayern;
+  if (bayern) enhc = true;
+  updateEnhcUI();
+  saveProgress();
+  dealNewRound();
+});
+
+document.getElementById('enHcBtn').addEventListener('click', function() {
+  enhc = !enhc;
+  updateEnhcUI();
+  saveProgress();
+  dealNewRound();
+});
+
+document.getElementById('coverBtn').addEventListener('click', function() {
+  coverMode = !coverMode;
+  reviewMode = false;
+  saveProgress();
+  dealNewRound();
+});
+
+document.getElementById('reviewBtn').addEventListener('click', function() {
+  reviewMode = !reviewMode;
+  currentReviewKey = null;
+  dealNewRound();
+});
+
+document.getElementById('resetStatsBtn').addEventListener('click', function(e) {
+  // Zweimal tippen, weil der Fortschritt jetzt dauerhaft gespeichert ist
+  const btn = e.currentTarget;
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Alles löschen?';
+    setTimeout(function() { delete btn.dataset.armed; btn.innerHTML = '&#8634;'; }, 3000);
+    return;
+  }
+  delete btn.dataset.armed;
+  btn.innerHTML = '&#8634;';
+  stats = { correct: 0, total: 0, netProfit: 0 };
+  historyMap = {};
+  errorPool = {};
+  coverDone = {};
+  updateStatsUI();
+  dealNewRound();
+});
+
+document.getElementById('openCheatBtn').addEventListener('click', function() {
+  document.getElementById('cheatModal').classList.add('open');
+});
+document.getElementById('closeCheatBtn').addEventListener('click', function() {
+  document.getElementById('cheatModal').classList.remove('open');
+});
+document.getElementById('cheatModal').addEventListener('click', function(e) {
+  if (e.target.id === 'cheatModal') e.target.classList.remove('open');
+});
+
+document.getElementById('openMatrixBtn').addEventListener('click', function() {
+  buildMatrixTables();
+  document.getElementById('matrixModal').classList.add('open');
+});
+document.getElementById('closeMatrixBtn').addEventListener('click', function() {
+  document.getElementById('matrixModal').classList.remove('open');
+});
+document.getElementById('matrixModal').addEventListener('click', function(e) {
+  if (e.target.id === 'matrixModal') e.target.classList.remove('open');
+});
+
+document.getElementById('openCoverBtn').addEventListener('click', function() {
+  buildCoverTables();
+  document.getElementById('coverModal').classList.add('open');
+});
+document.getElementById('closeCoverBtn').addEventListener('click', function() {
+  document.getElementById('coverModal').classList.remove('open');
+});
+document.getElementById('coverModal').addEventListener('click', function(e) {
+  if (e.target.id === 'coverModal') e.target.classList.remove('open');
+});
+
+loadProgress();
+updateEnhcUI();
+updateStatsUI();
+dealNewRound();
+
+// Offline-Betrieb und Installation als App
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(function() {});
+}
+</script>
+</body>
+</html>
