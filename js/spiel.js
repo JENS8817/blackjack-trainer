@@ -103,10 +103,10 @@
   function cardHTML(c) {
     if (!c) return '<div class="card back" aria-label="Verdeckte Karte"></div>';
     const s = SUITS[c.s];
+    // Nur Wert oben links und ein Farbsymbol in der Mitte: übersichtlicher, Werte größer
     return '<div class="card ' + s[1] + '" aria-label="' + c.r + ' ' + s[0] + '">' +
-      '<div class="corner"><span' + (c.r === '10' ? ' class="ten"' : '') + '>' + c.r + '</span><span>' + s[0] + '</span></div>' +
-      '<div class="center">' + s[0] + '</div>' +
-      '<div class="corner bottom"><span>' + c.r + '</span><span>' + s[0] + '</span></div></div>';
+      '<span class="rank' + (c.r === '10' ? ' ten' : '') + '">' + c.r + '</span>' +
+      '<span class="center">' + s[0] + '</span></div>';
   }
   function totalsVisible() { return store.settings.showTotals || !R || R.phase === 'done'; }
   function totalLabel(cards) {

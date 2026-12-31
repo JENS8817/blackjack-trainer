@@ -66,11 +66,22 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 }
 @keyframes deal { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
 .card.red { color: #dc2626; } .card.black { color: #111827; }
-.card .corner { display: flex; flex-direction: column; align-items: center; line-height: 0.95; font-size: 1.35rem; width: fit-content; letter-spacing: -0.06em; }
-.card .corner span:last-child { font-size: 0.72em; letter-spacing: 0; }
-.card .corner span.ten { letter-spacing: -0.1em; font-size: 0.9em; }
-.card .corner.bottom { align-self: flex-end; transform: rotate(180deg); }
-.card .center { font-size: 1.35rem; text-align: center; line-height: 1; }
+.card { position: relative; display: block; padding: 0; }
+.card .rank { position: absolute; top: 3px; left: 5px; font-size: 1.9rem; line-height: 1; font-weight: 900; letter-spacing: -0.04em; }
+.card .rank.ten { letter-spacing: -0.12em; left: 2px; }
+.card .center { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 1.9rem; line-height: 1; }
+.hand .card .rank { font-size: 1.55rem; top: 2px; left: 4px; }
+.hand .card .rank.ten { left: 1px; }
+.hand .card .center { font-size: 1.4rem; bottom: 5px; left: 14px; }
+.boxes.many .hand .card .rank { font-size: 1.15rem; left: 3px; }
+.boxes.many .hand .card .rank.ten { left: 1px; }
+.boxes.many .hand .card .center { font-size: 1rem; left: 12px; bottom: 4px; }
+.dealer-zone .cards-row .card + .card { margin-left: -16px; }
+/* Viele Karten: senkrecht gestaffelt, oben bleibt der Wert sichtbar */
+.hand .cards-row.c4, .hand .cards-row.c5, .hand .cards-row.c6 { flex-direction: column; }
+.hand .cards-row.c4 .card + .card, .hand .cards-row.c5 .card + .card, .hand .cards-row.c6 .card + .card { margin-left: 0; margin-top: -44px; }
+.boxes.many .hand .cards-row.c4 .card + .card, .boxes.many .hand .cards-row.c5 .card + .card,
+.boxes.many .hand .cards-row.c6 .card + .card { margin-left: 0; margin-top: -38px; }
 .card.back { background: repeating-linear-gradient(45deg, #1e3a8a 0 7px, #2d4fb3 7px 14px); border: 3px solid #fff; }
 .boxes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .box {
@@ -91,9 +102,7 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 .hand .cards-row { min-height: 76px; }
 .hand .card { width: 50px; height: 72px; padding: 3px 3px; }
 .hand .cards-row .card + .card { margin-left: -24px; }
-.hand .card .corner { font-size: 1.15rem; }
-.hand .card .center { font-size: 1rem; }
-.hand-meta { font-size: 0.72rem; font-weight: 700; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.hand .hand .hand-meta { font-size: 0.72rem; font-weight: 700; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .result { font-size: 0.72rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
 .result.win { background: rgba(22,163,74,0.5); }
 .result.lose { background: rgba(220,38,38,0.5); }
@@ -113,19 +122,12 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 .boxes.many .chip { min-width: 34px; height: 34px; font-size: 0.7rem; padding: 0 4px; }
 .boxes.many .hand .card { width: 40px; height: 58px; padding: 2px 2px; }
 .boxes.many .hand .cards-row { min-height: 62px; }
-.boxes.many .hand .cards-row .card + .card { margin-left: -22px; }
-.boxes.many .hand .card .corner { font-size: 0.95rem; }
-.boxes.many .hand .card .center { font-size: 0.8rem; }
-.boxes.many .result, .boxes.many .hand-meta { font-size: 0.64rem; }
+.boxes.many .hand .cards-row .card + .card { margin-left: -20px; }
+.boxes.many .hand .boxes.many .hand .boxes.many .result, .boxes.many .hand-meta { font-size: 0.64rem; }
 /* Mehr Karten: stärker überlappen, damit die Hand in die Box passt */
-.hand .cards-row.c4 .card + .card { margin-left: -30px; }
-.hand .cards-row.c5 .card + .card, .hand .cards-row.c6 .card + .card { margin-left: -34px; }
 .boxes.many .hand .card { width: 38px; }
 .boxes.many .hand .cards-row.c3 .card + .card { margin-left: -24px; }
-.boxes.many .hand .cards-row.c4 .card + .card { margin-left: -27px; }
-.boxes.many .hand .cards-row.c5 .card + .card, .boxes.many .hand .cards-row.c6 .card + .card { margin-left: -29px; }
-.boxes.many .hand .card .corner { font-size: 0.88rem; }
-.box { min-width: 0; overflow: hidden; }
+.boxes.many .hand .box { min-width: 0; overflow: hidden; }
 .hand-meta { margin-top: 2px; }
 .boxes.single { max-width: 260px; margin: 0 auto; width: 100%; }
 .row.three { grid-template-columns: repeat(3, 1fr); }
