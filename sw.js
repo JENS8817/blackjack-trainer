@@ -1,5 +1,5 @@
 // Bei jeder neuen Version VERSION erhöhen, damit Geräte das Update laden
-const VERSION = 'bj-app-v9';
+const VERSION = 'bj-app-v10';
 const FILES = ['./', 'index.html', 'trainer.html', 'spiel.html', 'css/spiel.css', 'js/strategie.js', 'js/spiel.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function(e) {

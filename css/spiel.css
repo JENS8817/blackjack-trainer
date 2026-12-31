@@ -66,7 +66,9 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 }
 @keyframes deal { from { transform: translateY(-14px); opacity: 0; } to { transform: none; opacity: 1; } }
 .card.red { color: #dc2626; } .card.black { color: #111827; }
-.card .corner { display: flex; flex-direction: column; align-items: center; line-height: 1; font-size: 0.95rem; width: fit-content; }
+.card .corner { display: flex; flex-direction: column; align-items: center; line-height: 0.95; font-size: 1.35rem; width: fit-content; letter-spacing: -0.06em; }
+.card .corner span:last-child { font-size: 0.72em; letter-spacing: 0; }
+.card .corner span.ten { letter-spacing: -0.1em; font-size: 0.9em; }
 .card .corner.bottom { align-self: flex-end; transform: rotate(180deg); }
 .card .center { font-size: 1.35rem; text-align: center; line-height: 1; }
 .card.back { background: repeating-linear-gradient(45deg, #1e3a8a 0 7px, #2d4fb3 7px 14px); border: 3px solid #fff; }
@@ -86,10 +88,10 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 .chip.empty { background: transparent; color: var(--muted); border-color: rgba(255,255,255,0.25); box-shadow: none; font-weight: 600; font-size: 0.7rem; }
 .hand { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 3px; border-radius: 10px; border: 2px solid transparent; width: 100%; }
 .hand.active { border-color: var(--accent); background: rgba(245,185,66,0.13); }
-.hand .cards-row { min-height: 70px; }
-.hand .card { width: 44px; height: 64px; padding: 3px 4px; }
+.hand .cards-row { min-height: 76px; }
+.hand .card { width: 50px; height: 72px; padding: 3px 3px; }
 .hand .cards-row .card + .card { margin-left: -24px; }
-.hand .card .corner { font-size: 0.78rem; }
+.hand .card .corner { font-size: 1.15rem; }
 .hand .card .center { font-size: 1rem; }
 .hand-meta { font-size: 0.72rem; font-weight: 700; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .result { font-size: 0.72rem; font-weight: 800; padding: 1px 6px; border-radius: 6px; }
@@ -109,12 +111,22 @@ input[type=number], input[type=text] { cursor: text; width: 100%; }
 .boxes.many { gap: 4px; }
 .boxes.many .box { padding: 5px 2px; min-height: 130px; }
 .boxes.many .chip { min-width: 34px; height: 34px; font-size: 0.7rem; padding: 0 4px; }
-.boxes.many .hand .card { width: 36px; height: 52px; padding: 2px 3px; }
-.boxes.many .hand .cards-row { min-height: 56px; }
+.boxes.many .hand .card { width: 40px; height: 58px; padding: 2px 2px; }
+.boxes.many .hand .cards-row { min-height: 62px; }
 .boxes.many .hand .cards-row .card + .card { margin-left: -22px; }
-.boxes.many .hand .card .corner { font-size: 0.66rem; }
+.boxes.many .hand .card .corner { font-size: 0.95rem; }
 .boxes.many .hand .card .center { font-size: 0.8rem; }
 .boxes.many .result, .boxes.many .hand-meta { font-size: 0.64rem; }
+/* Mehr Karten: stärker überlappen, damit die Hand in die Box passt */
+.hand .cards-row.c4 .card + .card { margin-left: -30px; }
+.hand .cards-row.c5 .card + .card, .hand .cards-row.c6 .card + .card { margin-left: -34px; }
+.boxes.many .hand .card { width: 38px; }
+.boxes.many .hand .cards-row.c3 .card + .card { margin-left: -24px; }
+.boxes.many .hand .cards-row.c4 .card + .card { margin-left: -27px; }
+.boxes.many .hand .cards-row.c5 .card + .card, .boxes.many .hand .cards-row.c6 .card + .card { margin-left: -29px; }
+.boxes.many .hand .card .corner { font-size: 0.88rem; }
+.box { min-width: 0; overflow: hidden; }
+.hand-meta { margin-top: 2px; }
 .boxes.single { max-width: 260px; margin: 0 auto; width: 100%; }
 .row.three { grid-template-columns: repeat(3, 1fr); }
 .chips { display: flex; justify-content: space-between; gap: 6px; }

@@ -24,7 +24,7 @@
     rulesName: DEFAULT_PRESET,
     rules: Object.assign({}, PRESETS[DEFAULT_PRESET]),
     customPresets: {},
-    settings: { feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3 },
+    settings: { feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3, showTotals: true },
     session: null,
     sessions: [],
     lastBets: []
@@ -47,7 +47,7 @@
       const d = JSON.parse(localStorage.getItem(STORE_KEY));
       if (d && d.rules) {
         store = Object.assign(store, d);
-        store.settings = Object.assign({ feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3 }, d.settings || {});
+        store.settings = Object.assign({ feedback: true, tipButton: true, learnMode: false, confirmDeviation: false, startCapital: 500, fast: false, boxes: 3, showTotals: true }, d.settings || {});
       }
     } catch (e) { /* nichts gespeichert */ }
   }
@@ -104,10 +104,11 @@
     if (!c) return '<div class="card back" aria-label="Verdeckte Karte"></div>';
     const s = SUITS[c.s];
     return '<div class="card ' + s[1] + '" aria-label="' + c.r + ' ' + s[0] + '">' +
-      '<div class="corner"><span>' + c.r + '</span><span>' + s[0] + '</span></div>' +
+      '<div class="corner"><span' + (c.r === '10' ? ' class="ten"' : '') + '>' + c.r + '</span><span>' + s[0] + '</span></div>' +
       '<div class="center">' + s[0] + '</div>' +
       '<div class="corner bottom"><span>' + c.r + '</span><span>' + s[0] + '</span></div></div>';
   }
+  function totalsVisible() { return store.settings.showTotals || !R || R.phase === 'done'; }
   function totalLabel(cards) {
     const e = evalCards(cards);
     if (cards.length === 2 && e.total === 21) return 'BJ';
@@ -144,7 +145,7 @@
       const shown = R.dealer.slice();
       const hidden = R.holeHidden;
       $('dealerCards').innerHTML = shown.map(function (c, i) { return (hidden && i === 1) ? cardHTML(null) : cardHTML(c); }).join('');
-      $('dealerVal').textContent = hidden || R.dealer.length === 1 ? BJ.upLabel(cardVal(R.dealer[0])) : totalLabel(R.dealer);
+      $('dealerVal').textContent = !totalsVisible() ? '' : (hidden || R.dealer.length === 1 ? BJ.upLabel(cardVal(R.dealer[0])) : totalLabel(R.dealer));
     } else {
       $('dealerCards').innerHTML = '';
       $('dealerVal').textContent = '';
@@ -154,7 +155,7 @@
     const betting = !R || R.phase === 'done';
     const count = betting ? nBoxes() : R.boxes.length;
     const boxesEl = $('boxes');
-    boxesEl.style.gridTemplateColumns = 'repeat(' + count + ', 1fr)';
+    boxesEl.style.gridTemplateColumns = 'repeat(' + count + ', minmax(0, 1fr))';
     boxesEl.classList.toggle('many', count >= 4);
     boxesEl.classList.toggle('single', count === 1);
     for (let b = 0; b < count; b++) {
@@ -170,8 +171,8 @@
         bx.hands.forEach(function (h, hi) {
           const active = R.phase === 'play' && R.active && R.active[0] === b && R.active[1] === hi;
           html += '<div class="hand' + (active ? ' active' : '') + '">';
-          html += '<div class="cards-row">' + h.cards.map(cardHTML).join('') + '</div>';
-          html += '<div class="hand-meta"><span class="hand-value">' + totalLabel(h.cards) + '</span>' +
+          html += '<div class="cards-row c' + Math.min(h.cards.length, 6) + '">' + h.cards.map(cardHTML).join('') + '</div>';
+          html += '<div class="hand-meta">' + (totalsVisible() ? '<span class="hand-value">' + totalLabel(h.cards) + '</span>' : '') +
             (bx.hands.length > 1 || h.doubled ? '<span>' + euro(h.bet) + '</span>' : '') + '</div>';
           if (h.result) html += '<span class="result ' + h.result.cls + '">' + h.result.text + '</span>';
           html += '</div>';
@@ -402,7 +403,10 @@
     return d;
   }
 
-  function situationLabel(h) {
+  function situationLabel(h, forStats) {
+    if (!forStats && !store.settings.showTotals && R.phase === 'play') {
+      return 'Deine Karten ' + h.cards.map(function (c) { return c.r; }).join(', ') + ' gegen ' + R.dealer[0].r;
+    }
     const e = evalCards(h.cards);
     const up = BJ.upLabel(cardVal(R.dealer[0]));
     let s;
@@ -441,7 +445,8 @@
 
   function doMove(m, d) {
     const bx = curBox(), h = curHand();
-    const label = situationLabel(h);
+    const label = situationLabel(h, true);
+    const shownLabel = situationLabel(h);
     const cost = Math.max(0, (d.ev[d.best] - d.ev[m]) * h.bet);
     const ok = m === d.best;
     recordDecision(ok, label, MOVE_NAMES[m], MOVE_NAMES[d.best], cost);
@@ -449,7 +454,7 @@
     if (m === 'H') {
       h.cards.push(draw());
       const e = evalCards(h.cards);
-      if (e.total > 21) { h.done = true; extra = 'Überkauft mit ' + e.total + '.'; }
+      if (e.total > 21) { h.done = true; extra = store.settings.showTotals ? 'Überkauft mit ' + e.total + '.' : 'Überkauft.'; }
       else if (e.total === 21) h.done = true;
     } else if (m === 'S') {
       h.done = true;
@@ -459,7 +464,7 @@
       h.cards.push(draw());
       h.done = true;
       const e = evalCards(h.cards);
-      if (e.total > 21) extra = 'Überkauft mit ' + e.total + '.';
+      if (e.total > 21) extra = store.settings.showTotals ? 'Überkauft mit ' + e.total + '.' : 'Überkauft.';
     } else if (m === 'P') {
       store.session.bankroll -= h.bet; store.session.wagered += h.bet;
       const aces = cardVal(h.cards[0]) === 11;
@@ -474,9 +479,9 @@
       h.surrendered = true; h.done = true;
     }
     if (store.settings.feedback) {
-      if (ok) setFeedback('ok', '<b>✓ Richtig: ' + MOVE_LONG[m] + '</b>' + (extra ? ' ' + extra : '') + '<small>' + label + '. ' + evLine(d, h.bet / (m === 'D' ? 2 : 1)) + '</small>');
+      if (ok) setFeedback('ok', '<b>✓ Richtig: ' + MOVE_LONG[m] + '</b>' + (extra ? ' ' + extra : '') + '<small>' + shownLabel + '. ' + evLine(d, h.bet / (m === 'D' ? 2 : 1)) + '</small>');
       else setFeedback('err', '<b>✗ Basisstrategie: ' + MOVE_LONG[d.best] + '</b> (du: ' + MOVE_NAMES[m] + ', kostet ca. ' + euro(cost) + ')' + (extra ? ' ' + extra : '') +
-        '<small>' + label + '. Erwartungswert: ' + evLine(d, h.bet / (m === 'D' ? 2 : 1)) + '</small>');
+        '<small>' + shownLabel + '. Erwartungswert: ' + evLine(d, h.bet / (m === 'D' ? 2 : 1)) + '</small>');
     } else if (extra) setFeedback('', extra);
     save();
     if (m === 'P') {
@@ -761,6 +766,7 @@
       sw('learnMode', 'Lernmodus', 'Empfehlung wird immer angezeigt und der richtige Knopf leuchtet.') +
       sw('confirmDeviation', 'Warnung bei Abweichung', 'Weichst du von der Basisstrategie ab, musst du den Zug bestätigen.') +
       '<h3>Spiel</h3>' +
+      sw('showTotals', 'Summen anzeigen', 'Punktwerte von dir und dem Dealer einblenden. Aus: Du rechnest selbst, die Summen erscheinen erst nach der Runde.') +
       sw('fast', 'Schnelles Spiel', 'Dealer-Karten ohne Pause aufdecken.') +
       '<div class="field"><label>Anzahl Boxen</label><select id="boxCount">' +
       [1, 2, 3, 4, 5].map(function (n) { return '<option value="' + n + '"' + (n === nBoxes() ? ' selected' : '') + '>' + n + (n === 1 ? ' Box' : ' Boxen') + '</option>'; }).join('') +
