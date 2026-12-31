@@ -31,7 +31,9 @@ a { color: inherit; }
   display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between;
   background: var(--panel); border: 1px solid var(--panel-border); border-radius: 14px; padding: 8px 10px;
 }
-.toolbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; padding: 6px; }
+.toolbar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; padding: 6px; }
+.toolbar .small-btn { grid-column: span 2; }
+.toolbar .small-btn:nth-child(n+4) { grid-column: span 3; }
 .toolbar .small-btn { text-align: center; padding: 8px 2px; font-size: 0.76rem; }
 .field select { width: 100%; }
 .money { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -183,3 +185,18 @@ table.strat-table th { background: rgba(0,0,0,0.45); }
 .list-table td.num, .list-table th.num { text-align: right; }
 .chart { width: 100%; height: 150px; background: rgba(0,0,0,0.3); border-radius: 10px; }
 .muted { color: var(--muted); font-size: 0.8rem; }
+
+/* Verlauf */
+.hist-round { background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.hist-head { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
+.hist-head .hist-net { margin-left: auto; font-weight: 800; }
+.hist-net.plus, .hist-res.win { color: #4ade80; } .hist-net.minus, .hist-res.lose { color: #f87171; } .hist-res.push { color: var(--muted); }
+.hist-line { display: flex; align-items: center; gap: 4px; padding: 3px 0; flex-wrap: wrap; }
+.hist-label { width: 62px; flex: none; font-size: 0.78rem; font-weight: 700; color: var(--muted); line-height: 1.15; }
+.hist-label small { font-weight: 600; }
+.mini-card { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 32px; padding: 0 3px; background: #fff; color: #111827; border-radius: 5px; font-weight: 900; font-size: 0.95rem; }
+.hist-total { font-size: 0.8rem; font-weight: 700; color: var(--accent); margin-left: 4px; }
+.hist-res { margin-left: auto; font-weight: 800; font-size: 0.86rem; }
+.hist-moves { font-size: 0.78rem; padding: 0 0 4px 66px; line-height: 1.4; }
+.hist-sub { font-size: 0.78rem; padding: 2px 0; }
+.ok { color: #4ade80; } .bad { color: #fca5a5; }

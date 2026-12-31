@@ -274,7 +274,7 @@
   }
 
   function newHand(cards, bet, fromSplit) {
-    return { cards: cards, bet: bet, fromSplit: fromSplit, splitAces: false, doubled: false, surrendered: false, natural: false, done: false, result: null };
+    return { moves: [], cards: cards, bet: bet, fromSplit: fromSplit, splitAces: false, doubled: false, surrendered: false, natural: false, done: false, result: null };
   }
 
   function insuranceAnswer(yes) {
@@ -291,6 +291,8 @@
       if (yes) {
         if (isBJ) { bx.evenMoney = true; } else { bx.insurance = unit; store.session.bankroll -= unit; store.session.wagered += unit; }
       }
+      // für den Verlauf
+      bx.insDecision = { evenMoney: isBJ, took: yes, ok: !yes, cost: Math.round(cost * 100) / 100 };
       gradeSimple(!yes, label + ' bei Dealer-Ass', yes ? (isBJ ? 'Even Money' : 'Versichert') : 'Abgelehnt', 'Ablehnen', cost,
         yes ? label + ' kostet dich im Schnitt ' + euro(cost) + '. Ohne Kartenzählen immer ablehnen.' : 'Richtig: ' + label + ' ablehnen.');
       if (R.insQueue.length) { render(); return; }
@@ -321,7 +323,7 @@
     const up = cardVal(R.dealer[0]);
     // Even Money sofort auszahlen
     R.boxes.forEach(function (bx) {
-      if (bx.evenMoney) { const h = bx.hands[0]; h.done = true; store.session.bjs++; h.result = { cls: 'win', text: 'Even Money ' + euro(h.bet, true) }; h.settled = true; store.session.bankroll += 2 * h.bet; }
+      if (bx.evenMoney) { const h = bx.hands[0]; h.done = true; store.session.bjs++; h.result = { cls: 'win', text: 'Even Money ' + euro(h.bet, true) }; h.delta = h.bet; h.settled = true; store.session.bankroll += 2 * h.bet; }
     });
     if (R.rules.holeCard === 'peek' && (up === 11 || up === 10)) {
       if (evalCards(R.dealer).total === 21) {
@@ -450,6 +452,7 @@
     const cost = Math.max(0, (d.ev[d.best] - d.ev[m]) * h.bet);
     const ok = m === d.best;
     recordDecision(ok, label, MOVE_NAMES[m], MOVE_NAMES[d.best], cost);
+    h.moves.push({ m: m, ok: ok, best: d.best, cost: Math.round(cost * 100) / 100 });
     let extra = '';
     if (m === 'H') {
       h.cards.push(draw());
@@ -469,6 +472,7 @@
       store.session.bankroll -= h.bet; store.session.wagered += h.bet;
       const aces = cardVal(h.cards[0]) === 11;
       const a = newHand([h.cards[0]], h.bet, true), b = newHand([h.cards[1]], h.bet, true);
+      a.moves = h.moves.slice(); b.moves = h.moves.slice();
       a.splitAces = b.splitAces = aces;
       bx.hands.splice(R.active[1], 1, a, b);
       // erste Hand bekommt sofort ihre zweite Karte
@@ -578,6 +582,7 @@
         s.bankroll += back;
         s.hands++;
         if (res[0] === 'win') s.wins++; else if (res[0] === 'lose') s.losses++; else s.pushes++;
+        h.delta = back - h.bet;
         h.result = { cls: res[0], text: res[1] + ' ' + euro(back - h.bet, true) };
       });
       // EU-Regel "nur Grundeinsatz": bei Dealer-BJ werden Verdopplungen und Splits zurückgezahlt
@@ -588,6 +593,7 @@
     });
     roundNet = s.bankroll - R.startBank;
     s.rounds++;
+    logRound(dealerBJ, dE.total, roundNet, lines);
     s.history.push(Math.round(s.bankroll * 100) / 100);
     if (s.history.length > 2000) s.history = s.history.slice(-2000);
     R.phase = 'done';
@@ -602,6 +608,75 @@
     save();
     render();
     if (s.bankroll < rules.minBet) setFeedback('err', '<b>Dein Guthaben ist aufgebraucht.</b> Starte eine neue Sitzung, deine Statistik wird gespeichert.');
+  }
+
+  // ---------- Verlauf der Runden ----------
+  const LOG_MAX = 200;
+  function logRound(dealerBJ, dTotal, net, lines) {
+    const s = store.session;
+    if (!s.log) s.log = [];
+    s.log.unshift({
+      n: s.rounds, t: Date.now(), net: Math.round(net * 100) / 100,
+      dealer: R.dealer.map(function (c) { return c.r; }), dTotal: dTotal, dealerBJ: dealerBJ,
+      notes: lines.slice(),
+      boxes: R.boxes.map(function (bx, i) {
+        if (!bx.hands.length) return null;
+        return {
+          box: i + 1, bet: bx.bet, ins: bx.insDecision || null, insurance: bx.insurance,
+          hands: bx.hands.map(function (h) {
+            return { cards: h.cards.map(function (c) { return c.r; }), moves: h.moves, bet: h.bet, doubled: h.doubled,
+              surrendered: h.surrendered, natural: h.natural, res: h.result ? h.result.cls : '', text: h.result ? h.result.text : '', delta: h.delta || 0 };
+          })
+        };
+      }).filter(Boolean)
+    });
+    if (s.log.length > LOG_MAX) s.log.length = LOG_MAX;
+  }
+
+  function rankChips(ranks) {
+    return ranks.map(function (r) { return '<span class="mini-card">' + r + '</span>'; }).join('');
+  }
+  function totalOfRanks(ranks) {
+    const e = BJ.totalOf(ranks.map(function (r) { return r === 'A' ? 11 : (['J', 'Q', 'K', '10'].indexOf(r) >= 0 ? 10 : parseInt(r, 10)); }));
+    if (ranks.length === 2 && e.total === 21) return 'BJ';
+    return (e.soft && e.total < 21 ? 'Soft ' : '') + e.total;
+  }
+  function openHistory(onlyErrors) {
+    const log = store.session.log || [];
+    const hasErr = function (e) {
+      return e.boxes.some(function (b) { return (b.ins && !b.ins.ok) || b.hands.some(function (h) { return h.moves.some(function (m) { return !m.ok; }); }); });
+    };
+    const rows = log.filter(function (e) { return !onlyErrors || hasErr(e); });
+    let html = '<label class="switch"><span>Nur Runden mit Fehlern</span><input type="checkbox" id="histErr"' + (onlyErrors ? ' checked' : '') + '></label>';
+    if (!rows.length) html += '<p class="muted">' + (log.length ? 'Keine Runden mit Fehlern. Stark!' : 'Noch keine Runden in dieser Sitzung.') + '</p>';
+    rows.forEach(function (e) {
+      const time = new Date(e.t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+      html += '<div class="hist-round"><div class="hist-head"><b>Runde ' + e.n + '</b><span class="muted">' + time + '</span>' +
+        '<span class="hist-net ' + (e.net > 0 ? 'plus' : (e.net < 0 ? 'minus' : '')) + '">' + euro(e.net, true) + '</span></div>';
+      html += '<div class="hist-line"><span class="hist-label">Dealer</span>' + rankChips(e.dealer) + '<span class="hist-total">' + (e.dealerBJ ? 'BJ' : (e.dTotal > 21 ? e.dTotal + ' Bust' : e.dTotal)) + '</span></div>';
+      e.boxes.forEach(function (b) {
+        if (b.ins) {
+          const what = b.ins.evenMoney ? 'Even Money' : 'Versicherung';
+          html += '<div class="hist-sub">Box ' + b.box + ': ' + what + ' ' + (b.ins.took ? 'genommen' : 'abgelehnt') +
+            (b.ins.ok ? ' <span class="ok">✓</span>' : ' <span class="bad">✗ (ablehnen' + (b.ins.cost ? ', kostet ca. ' + euro(b.ins.cost) : '') + ')</span>') + '</div>';
+        }
+        b.hands.forEach(function (h, hi) {
+          const name = 'Box ' + b.box + (b.hands.length > 1 ? '.' + (hi + 1) : '');
+          const moves = h.moves.length ? h.moves.map(function (m) {
+            return '<span class="' + (m.ok ? 'ok' : 'bad') + '">' + MOVE_NAMES[m.m] + (m.ok ? ' ✓' : ' ✗ (richtig: ' + MOVE_NAMES[m.best] + ')') + '</span>';
+          }).join(' → ') : (h.natural ? 'Black Jack' : '<span class="muted">kein Zug</span>');
+          html += '<div class="hist-line"><span class="hist-label">' + name + '<br><small>' + euro(h.bet) + '</small></span>' + rankChips(h.cards) +
+            '<span class="hist-total">' + totalOfRanks(h.cards) + '</span>' +
+            '<span class="hist-res ' + h.res + '">' + euro(h.delta, true) + '</span></div>' +
+            '<div class="hist-moves">' + moves + '</div>';
+        });
+      });
+      if (e.notes && e.notes.length) html += '<div class="hist-sub muted">' + e.notes.join(' · ') + '</div>';
+      html += '</div>';
+    });
+    if (log.length) html += '<p class="muted">Gespeichert werden die letzten ' + LOG_MAX + ' Runden der aktuellen Sitzung.</p>';
+    openModal('Verlauf der letzten Runden', html);
+    $('histErr').addEventListener('change', function (ev) { openHistory(ev.target.checked); });
   }
 
   // ---------- Bestätigungsdialog ----------
@@ -846,7 +921,7 @@
   // ---------- Ereignisse ----------
   document.querySelectorAll('[data-open]').forEach(function (b) {
     b.addEventListener('click', function () {
-      ({ rules: openRules, settings: openSettings, stats: openStats, cheat: openCheat })[b.getAttribute('data-open')]();
+      ({ rules: openRules, settings: openSettings, stats: openStats, cheat: openCheat, history: function () { openHistory(false); } })[b.getAttribute('data-open')]();
     });
   });
 
